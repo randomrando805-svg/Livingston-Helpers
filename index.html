@@ -164,7 +164,6 @@ footer b{display:block;color:var(--ink);margin-bottom:2px}
 .chatform{display:flex;gap:8px;margin-top:12px}
 .chatform input{flex:1;min-width:0}
 
-body{margin:0}
 .bar-right{flex-wrap:wrap;justify-content:flex-end}
 .impact{padding-top:8px}.impact h2{font-size:1.2rem;margin-bottom:12px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
@@ -184,11 +183,21 @@ body{margin:0}
 @media print{body>*:not(#hdlg){display:none!important}#hdlg{position:static;max-width:none;width:100%;max-height:none}#hdlg::backdrop{display:none}.noprint{display:none!important}}
 .map{height:300px;border-radius:14px;margin-top:12px;position:relative;z-index:0}
 a.btn{text-decoration:none}
+.skip{position:absolute;left:-999px;top:0;z-index:50;background:var(--accent);color:var(--accent-ink);padding:10px 16px;border-radius:0 0 12px 0;font-weight:700}
+.skip:focus{left:0}
+#list:focus{outline:none}
+html.big{font-size:125%}
+.review{background:var(--surface-2);border-radius:12px;padding:10px 12px;display:grid;gap:8px;font-size:.92rem;overflow-wrap:anywhere}
+.review .row{margin-top:0}
+.imgbtn{border:0;padding:0;background:none;cursor:zoom-in;display:block;margin-top:6px}
+.imgbtn img{max-width:100%;max-height:200px;border-radius:10px;display:block}
+.imgbtn.on img{max-height:none}
 [hidden]{display:none!important}
 </style>
 
 </head>
 <body>
+<a class="skip" href="#list">Skip to the board</a>
 <header class="bar">
   <div class="wrap">
     <div class="logo"><span class="mark" aria-hidden="true"><i></i><i></i></span>Livingston Helpers</div>
@@ -198,6 +207,7 @@ a.btn{text-decoration:none}
       <button class="btn sm" id="hoursBtn" type="button" hidden>My hours</button>
       <button class="btn sm" id="safeBtn" type="button">Safety</button>
       <button class="btn sm" id="authBtn" type="button">Sign in with Google</button>
+      <button class="btn sm" id="textBtn" type="button" aria-pressed="false">Larger text</button>
       <button class="icon-btn" id="theme" type="button" aria-label="Switch theme"></button>
     </div>
   </div>
@@ -252,8 +262,9 @@ a.btn{text-decoration:none}
     </div>
     <div class="chips" id="chips" role="group" aria-label="Filter by category"></div>
     <label class="urgent" for="appOnly"><input type="checkbox" id="appOnly"> Approved only <span class="hint" style="margin:0">(verified lps-students.org accounts)</span></label>
+    <label class="urgent" for="hideDone"><input type="checkbox" id="hideDone" checked> Hide finished requests</label>
     <p class="count" id="count" role="status" aria-live="polite"></p>
-    <div class="grid" id="list" role="tabpanel"></div>
+    <div class="grid" id="list" role="tabpanel" tabindex="-1"></div>
   </section>
 
   <footer>
@@ -273,7 +284,8 @@ a.btn{text-decoration:none}
   <div class="sheet-head"><div><h2 id="ctitle">Chat</h2><p class="sub" id="csub"></p></div><button class="icon-btn" type="button" id="cclose" aria-label="Close">×</button></div>
   <div class="msgs" id="cmsgs" aria-live="polite"></div>
   <div class="chatbar"><label class="hint" style="margin:0"><input type="checkbox" id="snd" checked> Sound</label><span style="flex:1"></span><button class="btn sm" type="button" id="cReport">Report</button><button class="btn sm danger" type="button" id="cBlock">Block</button></div>
-  <form id="cform" class="chatform"><input type="text" id="cin" maxlength="500" placeholder="Write a message" autocomplete="off" aria-label="Message"><button class="btn primary" type="submit">Send</button></form>
+  <form id="cform" class="chatform"><input type="file" id="cfile" accept="image/*" hidden><button class="btn" type="button" id="cphoto" aria-label="Attach a photo">Photo</button><input type="text" id="cin" maxlength="500" placeholder="Write a message" autocomplete="off" aria-label="Message"><button class="btn primary" type="submit">Send</button></form>
+  <p class="hint">Photos are only seen by you and your match. Don't send photos with personal info.</p>
 </div></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -311,11 +323,11 @@ const IC={
   moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>'
 };
 
-let me=null,authReady=false,needs=[],vols=[],unsubs=[],pending=null;
+let me=null,authReady=false,needs=[],vols=[],unsubs=[],pending=null,reviews=[],isAdmin=false;
 const addr={};
 const addrGeo={};
 const loaded={needs:false,vols:false};
-let tab="needs",cat="",q="",statusMsg="",appOnly=false,chatId=null,chatUnsub=null;
+let hideDone=true,tab="needs",cat="",q="",statusMsg="",appOnly=false,chatId=null,chatUnsub=null;
 let blocked={},chatOther=null;
 const openPanels=new Set();
 
@@ -329,6 +341,28 @@ const safeRow=(uid,name,kind,id)=>`<div class="row"><button class="btn sm" type=
 const matchesQuery=t=>!q||t.toLowerCase().includes(q.toLowerCase());
 const whenLine=w=>`<span>${ico(IC.clock)}${esc(w)}</span><span>${ico(IC.pin)}${AREA}</span>`;
 
+const rev=id=>reviews.find(r=>r.id===id);
+const votesOf=r=>{const v=Object.values(r.votes||{}),u=v.filter(x=>x==="unfair").length;return {u,f:v.length-u}};
+const gone=r=>r.status==="removed"||(r.status==="disputed"&&votesOf(r).u>=3&&votesOf(r).u>votesOf(r).f);
+const starsHtml=n=>`<span role="img" aria-label="${n} out of 5 stars"><span aria-hidden="true">${"★".repeat(n)+"☆".repeat(5-n)}</span></span>`;
+function ratingLine(id){
+  const r=reviews.filter(x=>x.volId===id&&!gone(x));
+  if(!r.length)return"";
+  const a=Math.round(r.reduce((t,x)=>t+(+x.stars||0),0)/r.length*10)/10;
+  return `<div class="meta"><span role="img" aria-label="Average rating ${a} out of 5 from ${r.length} review${r.length>1?"s":""}">★ ${a} (${r.length})</span></div>`;
+}
+function reviewBlock(n){
+  if(!me)return"";
+  const r=rev(n.id),mine=n.ownerId===me.uid,vol=n.matchedVolId===me.uid,id=esc(n.id);
+  if(!r)return mine?`<div class="row"><button class="btn sm primary" type="button" data-review="${id}">Leave a review</button></div>`:"";
+  if(gone(r))return (mine||vol||isAdmin)?`<div class="review"><span class="hint" style="margin:0">This review was removed.</span>${isAdmin?`<div class="row"><button class="btn sm" type="button" data-radmin="${id}|live">Restore</button></div>`:""}</div>`:"";
+  const {u,f}=votesOf(r),mv=(r.votes||{})[me.uid],B=[];
+  if(vol&&r.status==="live")B.push(`<button class="btn sm" type="button" data-rdispute="${id}">Report this review</button>`);
+  if(mine){B.push(`<button class="btn sm" type="button" data-review="${id}">Edit review</button>`);if(r.status==="disputed")B.push(`<button class="btn sm danger" type="button" data-ragree="${id}">Agree and remove</button>`)}
+  if(!mine&&!vol&&r.status==="disputed")B.push(`<button class="btn sm" type="button" data-rvote="${id}|fair" aria-pressed="${mv==="fair"}">Fair</button><button class="btn sm" type="button" data-rvote="${id}|unfair" aria-pressed="${mv==="unfair"}">Unfair</button>`);
+  if(isAdmin&&r.status==="disputed")B.push(`<button class="btn sm danger" type="button" data-radmin="${id}|removed">Remove review</button><button class="btn sm" type="button" data-radmin="${id}|live">Dismiss dispute</button>`);
+  return `<div class="review"><div>${starsHtml(+r.stars)} <b>${esc(r.ownerName||"Neighbor")}</b></div>${r.text?`<div>${esc(r.text)}</div>`:""}${r.status==="disputed"?`<div class="tags"><span class="tag urg">Under review: ${esc(r.disputeReason||"reported")}</span></div>${u+f?`<span class="hint" style="margin:0">${f} fair · ${u} unfair votes from neighbors</span>`:""}`:""}${B.length?`<div class="row">${B.join("")}</div>`:""}</div>`;
+}
 function panel(n){
   const r=vols.filter(v=>v.id!==me.uid&&!blocked[v.id]&&Array.isArray(v.cats)).map(v=>({v,s:score(n,v)})).filter(x=>x.s).sort((a,b)=>b.s-a.s).slice(0,3);
   if(!r.length)return `<div class="panel"><h4>Best matches</h4><p class="hint" style="margin:2px 4px 4px">No volunteer offers ${esc(n.cat)} yet. Share this page to recruit some.</p></div>`;
@@ -343,10 +377,11 @@ function needCard(n){
   let foot="";
   if(n.matchedVolId){
     const a=addr[n.id];
-    foot=`<div class="matched-box">${ico(IC.check,20)}<div><b>${n.completed?"Completed by ":"Matched with "}${esc(nameOf(n.matchedVolId,n.matchedVolName))}</b>${n.completed?`<small>${fmtH(n.hours)} volunteer hours logged${n.confirmed?" · confirmed by requester":" · awaiting confirmation"}</small>`:""}${a?`<small>Address: ${esc(a)}</small>`:'<small>Address shared with the volunteer</small>'}</div></div><div class="row">${(mine||n.matchedVolId===me.uid)?`<button class="btn sm primary" type="button" data-chat="${esc(n.id)}">Chat${unread.has(n.id)?'<span class="dot"></span>':""}</button>`:""}${n.matchedVolId===me.uid?`<button class="btn sm" type="button" data-map="${esc(n.id)}">Map & distance</button>`:""}${n.matchedVolId===me.uid&&!n.completed?`<button class="btn sm primary" type="button" data-done="${esc(n.id)}">Mark complete</button>`:""}${mine&&n.completed&&!n.confirmed?`<button class="btn sm primary" type="button" data-confirm="${esc(n.id)}">Confirm ${fmtH(n.hours)} hours</button>`:""}${del}</div>`;
+    foot=`<div class="matched-box">${ico(IC.check,20)}<div><b>${n.completed?"Completed by ":"Matched with "}${esc(nameOf(n.matchedVolId,n.matchedVolName))}</b>${n.completed?`<small>${fmtH(n.hours)} volunteer hours logged${n.confirmed?" · confirmed by requester":" · awaiting confirmation"}</small>`:""}${a?`<small>Address: ${esc(a)}</small>`:'<small>Address shared with the volunteer</small>'}</div></div><div class="row">${(mine||n.matchedVolId===me.uid)?`<button class="btn sm primary" type="button" data-chat="${esc(n.id)}">Chat${unread.has(n.id)?'<span class="dot"></span>':""}</button>`:""}${n.matchedVolId===me.uid?`<button class="btn sm" type="button" data-map="${esc(n.id)}">Map & distance</button>`:""}${n.matchedVolId===me.uid&&!n.completed?`<button class="btn sm primary" type="button" data-done="${esc(n.id)}">Mark complete</button>`:""}${mine&&n.completed&&!n.confirmed?`<button class="btn sm primary" type="button" data-confirm="${esc(n.id)}">Confirm ${fmtH(n.hours)} hours</button>`:""}${(mine||n.matchedVolId===me.uid)&&!n.completed?`<button class="btn sm" type="button" data-unmatch="${esc(n.id)}">Cancel match</button>`:""}${del}</div>`;
   }else if(mine){
     foot=`<div class="row"><button class="btn sm" type="button" data-find="${esc(n.id)}" aria-expanded="${open}">${open?"Hide matches":"Find volunteers"}</button>${del}</div>${open?panel(n):""}`;
   }
+  if(n.matchedVolId&&n.completed)foot+=reviewBlock(n);
   return `<article class="card"><div class="top"><div class="av" aria-hidden="true">${initials(n.ownerName)}</div><div class="who"><span class="kind">Needs help</span><b>${esc(nameOf(n.ownerId,n.ownerName))}${n.approved?BADGE:""}${mine?' <span class="you">you</span>':""}</b></div></div>
     <h3>${esc(n.title)}</h3>
     <div class="tags"><span class="tag">${esc(n.cat)}</span>${n.urgent?'<span class="tag urg">Urgent</span>':""}${n.addrOk?'<span class="tag hit">Address checked</span>':""}</div>
@@ -357,7 +392,7 @@ function volCard(v){
   const act=mine?`<div class="row"><button class="btn sm" type="button" data-act="edit-vol">Edit</button><button class="btn sm danger" type="button" data-delvol="1">Remove</button></div>`:"";
   return `<article class="card v"><div class="top"><div class="av" aria-hidden="true">${initials(v.name)}</div><div class="who"><span class="kind">Volunteer</span><b>${esc(nameOf(v.id,v.name))}${v.approved?BADGE:""}${mine?' <span class="you">you</span>':""}</b></div></div>
     <div class="tags">${v.cats.map(c=>`<span class="tag">${esc(c)}</span>`).join("")}</div>
-    <div class="meta">${whenLine(v.when)}</div>${volHours(v.id)?`<div class="meta"><span>${ico(IC.check)}${fmtH(volHours(v.id))} volunteer hours (${fmtH(volVerified(v.id))} verified)</span></div>`:""}${mine?"":safeRow(v.id,v.name,"volunteer",v.id)}${act}</article>`;
+    <div class="meta">${whenLine(v.when)}</div>${ratingLine(v.id)}${volHours(v.id)?`<div class="meta"><span>${ico(IC.check)}${fmtH(volHours(v.id))} volunteer hours (${fmtH(volVerified(v.id))} verified)</span></div>`:""}${mine?"":safeRow(v.id,v.name,"volunteer",v.id)}${act}</article>`;
 }
 
 function render(){
@@ -369,6 +404,7 @@ function render(){
   renderImpact(signedIn);
   $("nR").textContent=signedIn?needs.length:0;$("nV").textContent=signedIn?vols.length:0;
   $("tabR").setAttribute("aria-selected",tab==="needs");$("tabV").setAttribute("aria-selected",tab==="vols");
+  $("tabR").tabIndex=tab==="needs"?0:-1;$("tabV").tabIndex=tab==="vols"?0:-1;
   $("chips").innerHTML=['<button class="chip" type="button" data-cat="" aria-pressed="'+(cat==="")+'">All</button>']
     .concat(CATS.map(c=>`<button class="chip" type="button" data-cat="${esc(c)}" aria-pressed="${cat===c}">${esc(c)}</button>`)).join("");
 
@@ -387,7 +423,8 @@ function render(){
   }
   let items,html;
   if(tab==="needs"){
-    items=needs.filter(n=>(!cat||n.cat===cat)&&!blocked[n.ownerId]&&(!appOnly||n.approved)&&matchesQuery(n.title+" "+(n.ownerName||"")+" "+n.cat));
+    items=needs.filter(n=>(!cat||n.cat===cat)&&!blocked[n.ownerId]&&(!appOnly||n.approved)&&!(hideDone&&n.completed&&n.confirmed&&(!rev(n.id)?n.ownerId!==me.uid:rev(n.id).status!=="disputed"))&&matchesQuery(n.title+" "+(n.ownerName||"")+" "+n.cat));
+    items.sort((a,b)=>(!!a.matchedVolId-!!b.matchedVolId)||((b.urgent?1:0)-(a.urgent?1:0)));
     html=items.map(needCard).join("");
     $("count").textContent=items.length+(items.length===1?" request":" requests")+(cat?" in "+cat:"");
   }else{
@@ -449,6 +486,8 @@ function start(){
   unsubs.push(onSnapshot(query(collection(db,"needs"),orderBy("created","desc"),limit(200)),s=>{
     needs=s.docs.map(d=>({id:d.id,...d.data()}));loaded.needs=true;statusMsg="";render();loadAddresses();syncWatchers();notifyMatches();
   },onErr));
+  getDoc(doc(db,"admins",me.uid)).then(a=>{isAdmin=a.exists();render()}).catch(()=>{});
+  unsubs.push(onSnapshot(query(collection(db,"reviews"),orderBy("created","desc"),limit(300)),s=>{reviews=s.docs.map(d=>({id:d.id,...d.data()}));render()},e=>console.error(e)));
   unsubs.push(onSnapshot(query(collection(db,"vols"),orderBy("updated","desc"),limit(200)),s=>{
     vols=s.docs.map(d=>({id:d.id,...d.data()}));loaded.vols=true;render();
   },onErr));
@@ -456,7 +495,7 @@ function start(){
 onAuthStateChanged(auth,u=>{
   me=u;authReady=true;
   if(u){start();if(pending){const k=pending;pending=null;openForm(k)}}
-  else{stop();needs=[];vols=[];Object.keys(addr).forEach(k=>delete addr[k]);blocked={};Object.keys(addrGeo).forEach(k=>delete addrGeo[k]);stopWatchers();primed=false;seenMatch.clear();seenDone.clear()}
+  else{stop();needs=[];vols=[];reviews=[];isAdmin=false;Object.keys(addr).forEach(k=>delete addr[k]);blocked={};Object.keys(addrGeo).forEach(k=>delete addrGeo[k]);stopWatchers();primed=false;seenMatch.clear();seenDone.clear()}
   render();
 });
 
@@ -465,6 +504,12 @@ async function connect(needId,volId){
   if(!n||!v||n.matchedVolId)return;
   openPanels.delete(needId);
   try{await updateDoc(doc(db,"needs",needId),{matchedVolId:volId,matchedVolName:v.name||"",matchedAt:Date.now()});toast("Matched with "+nameOf(volId,v.name))}
+  catch(e){fail(e)}
+}
+async function unmatch(id){
+  const nd=needs.find(x=>x.id===id),own=!!nd&&nd.ownerId===me.uid;
+  if(!confirm(own?"Cancel this match? Your address will no longer be shared with this volunteer.":"Withdraw from this request? The requester can then pick someone else."))return;
+  try{await updateDoc(doc(db,"needs",id),{matchedVolId:null,matchedVolName:"",matchedAt:deleteField()});toast(own?"Match cancelled. Your request is open again.":"You withdrew from this request.")}
   catch(e){fail(e)}
 }
 async function removeNeed(id){
@@ -484,6 +529,12 @@ $("list").addEventListener("click",e=>{
   else if(d.map)openMap(d.map);
   else if(d.report){const [k,i,u]=d.report.split("|");openReport(k,i,u)}
   else if(d.block)blockUser(d.block,d.name);
+  else if(d.unmatch)unmatch(d.unmatch);
+  else if(d.review)openReview(d.review);
+  else if(d.rdispute)openDispute(d.rdispute);
+  else if(d.ragree)reviewSet(d.ragree,"removed","Review removed.");
+  else if(d.rvote){const [i,v]=d.rvote.split("|");voteReview(i,v)}
+  else if(d.radmin){const [i,st]=d.radmin.split("|");reviewSet(i,st,st==="removed"?"Review removed.":"Review kept.")}
   else if(d.del)removeNeed(d.del);
   else if(d.delvol)removeVol();
   else if(d.act==="signin")signIn();
@@ -595,7 +646,7 @@ function syncWatchers(){
       if(first){first=false;return}
       s.docChanges().forEach(ch=>{
         if(ch.type!=="added")return;const m=ch.doc.data();
-        if(m.uid===me.uid||blocked[m.uid]||ch.doc.metadata.hasPendingWrites)return;
+        if(m.uid===me.uid||blocked[m.uid]||ch.doc.metadata.hasPendingWrites)return;const cur=needs.find(x=>x.id===id);if(m.vid&&cur&&m.vid!==cur.matchedVolId)return;
         const open=chatId===id&&cdlg.open&&!document.hidden;
         ding();
         if(!open){unread.add(id);toast("New message from "+(m.name||"a neighbor"));render()}
@@ -645,7 +696,7 @@ const sdlg=$("sdlg");
 function openSafety(){
   const b=Object.entries(blocked);
   $("sbody").innerHTML=`<div class="sheet-head"><h2 id="stitle">Staying safe</h2><button class="icon-btn" type="button" id="sclose" aria-label="Close">${ico(IC.x,18)}</button></div>
-  <ul class="tips"><li>Meet at the door or in a public place, with another adult home when possible.</li><li>Tell a parent or friend where you're going and when.</li><li>Volunteers never need money, passwords or bank details. Don't share them.</li><li>Use the in-app chat. Keep phone numbers and other contact details private until you trust the person.</li><li>Volunteers under 18 need a parent or guardian's OK.</li><li>Use Report or Block if anything feels wrong. In an emergency, call 911.</li></ul>
+  <ul class="tips"><li>Meet at the door or in a public place, with another adult home when possible.</li><li>Tell a parent or friend where you're going and when.</li><li>Volunteers never need money, passwords or bank details. Don't share them.</li><li>Use the in-app chat. Keep phone numbers and other contact details private until you trust the person.</li><li>Volunteers under 18 need a parent or guardian's OK.</li><li>Only send photos related to the task. Never send ID, bank or other personal documents.</li><li>Use Report or Block if anything feels wrong. In an emergency, call 911.</li></ul>
   <h3 style="font-size:1.05rem;margin-top:8px">Blocked people</h3>
   ${me?(b.length?b.map(([u,n])=>`<div class="row2"><span>${esc(n)}</span><button class="btn sm" type="button" data-unblock="${esc(u)}">Unblock</button></div>`).join(""):'<p class="hint">You haven\'t blocked anyone.</p>'):'<p class="hint">Sign in to block people.</p>'}`;
   $("sclose").onclick=()=>sdlg.close();sdlg.showModal();
@@ -753,6 +804,61 @@ function openDone(id){
   dlg.showModal();$("hrs").focus();
 }
 
+/* Reviews: requester rates, volunteer can report, neighbors vote, admin or requester can remove */
+async function reviewSet(id,status,msg){try{await updateDoc(doc(db,"reviews",id),{status});toast(msg)}catch(e){fail(e)}}
+async function voteReview(id,v){try{await updateDoc(doc(db,"reviews",id),{["votes."+me.uid]:v});toast("Vote saved. Thanks.")}catch(e){fail(e)}}
+function openReview(id){
+  const n=needs.find(x=>x.id===id);if(!n||!me||n.ownerId!==me.uid||!n.completed)return;
+  const old=rev(id),st=old?+old.stars:0;
+  form.innerHTML=`<div class="sheet-head"><div><h2 id="dlgTitle">${old?"Edit your review":"Rate the help you got"}</h2><p class="sub">${esc(n.title)} · ${esc(nameOf(n.matchedVolId,n.matchedVolName))}</p></div>
+    <button class="icon-btn" type="button" id="close" aria-label="Close">${ico(IC.x,18)}</button></div>
+  <label class="f" id="starsL">Your rating</label>
+  <div class="pick" role="radiogroup" aria-labelledby="starsL">${[1,2,3,4,5].map(i=>`<label><input type="radio" name="st" value="${i}"${st===i?" checked":""}><span>${i} ${i===1?"star":"stars"}</span></label>`).join("")}</div>
+  <label class="f" for="rt">Comment (optional)</label>
+  <input type="text" id="rt" maxlength="300" value="${old?esc(old.text||""):""}" placeholder="What went well? Keep it fair and kind.">
+  <p class="hint">Be honest and specific. The volunteer can report a review they think is unfair.</p>
+  <div class="err" id="err" role="alert"></div>
+  <div class="actions"><button class="btn" type="button" id="cancel">Cancel</button><button class="btn primary" type="submit" id="submitBtn">Save review</button></div>`;
+  $("cancel").onclick=$("close").onclick=()=>dlg.close();
+  form.onsubmit=async ev=>{
+    ev.preventDefault();
+    const c=form.querySelector("input[name=st]:checked");
+    if(!c){$("err").textContent="Pick a star rating.";return}
+    const sv=+c.value,text=$("rt").value.trim().slice(0,300);
+    $("submitBtn").disabled=true;
+    try{
+      if(old)await updateDoc(doc(db,"reviews",id),{stars:sv,text,status:"live",disputeReason:deleteField(),disputedAt:deleteField(),votes:deleteField()});
+      else await setDoc(doc(db,"reviews",id),{needId:id,ownerId:me.uid,ownerName:me.displayName||"",volId:n.matchedVolId,stars:sv,text,created:Date.now(),status:"live"});
+      dlg.close();toast("Review saved. Thank you!");
+    }catch(e){$("submitBtn").disabled=false;fail(e)}
+  };
+  dlg.showModal();
+}
+function openDispute(id){
+  const r=rev(id);if(!r||!me||r.volId!==me.uid||r.status!=="live")return;
+  form.innerHTML=`<div class="sheet-head"><div><h2 id="dlgTitle">Report this review</h2><p class="sub">Think it's unfair? The requester can fix or remove it, neighbors can vote, and the site admin can remove it.</p></div>
+    <button class="icon-btn" type="button" id="close" aria-label="Close">${ico(IC.x,18)}</button></div>
+  <label class="f" for="rr">What's wrong with it?</label>
+  <select id="rr"><option>Rated too low for the work done</option><option>Rated too high for the work done</option><option>Comment isn't about the job</option><option>Other</option></select>
+  <label class="f" for="rd">Details (optional)</label>
+  <input type="text" id="rd" maxlength="200" placeholder="What happened?">
+  <div class="err" id="err" role="alert"></div>
+  <div class="actions"><button class="btn" type="button" id="cancel">Cancel</button><button class="btn primary" type="submit" id="submitBtn">Send report</button></div>`;
+  $("cancel").onclick=$("close").onclick=()=>dlg.close();
+  form.onsubmit=async ev=>{
+    ev.preventDefault();$("submitBtn").disabled=true;
+    const d=$("rd").value.trim(),reason=($("rr").value+(d?": "+d:"")).slice(0,300);
+    try{await updateDoc(doc(db,"reviews",id),{status:"disputed",disputeReason:reason,disputedAt:Date.now()});dlg.close();toast("Review reported.")}
+    catch(e){$("submitBtn").disabled=false;fail(e)}
+  };
+  dlg.showModal();
+}
+async function sendMsg(text,img){
+  const n=needs.find(x=>x.id===chatId);if(!n)return;
+  const d={uid:me.uid,name:me.displayName||"Neighbor",text:text.slice(0,500),vid:n.matchedVolId||"",created:Date.now()};
+  if(img)d.img=img;
+  await addDoc(collection(db,"needs",chatId,"messages"),d);
+}
 /* Chat: only the requester and their matched volunteer */
 const cdlg=$("cdlg");
 function stopChat(){if(chatUnsub){chatUnsub();chatUnsub=null}}
@@ -767,10 +873,11 @@ function openChat(id){
   chatUnsub=onSnapshot(query(collection(db,"needs",id,"messages"),orderBy("created")),s=>{
     s.docChanges().forEach(ch=>{
       if(ch.type!=="added")return;
-      const m=ch.doc.data();if(blocked[m.uid])return;const e=$("cempty");if(e)e.remove();
+      const m=ch.doc.data();if(blocked[m.uid])return;const cur=needs.find(x=>x.id===id);if(m.vid&&cur&&m.vid!==cur.matchedVolId)return;const e=$("cempty");if(e)e.remove();
       const div=document.createElement("div");
       div.className="msg"+(m.uid===me.uid?" me":"");
-      div.innerHTML=`<small>${esc(m.uid===me.uid?"You":m.name)}</small>${esc(m.text)}`;
+      const ok=/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(m.img||"");
+      div.innerHTML=`<small>${esc(m.uid===me.uid?"You":m.name)}</small>${esc(m.text)}${ok?`<button class="imgbtn" type="button" aria-label="Enlarge or shrink photo"><img src="${m.img}" alt="Photo sent by ${esc(m.uid===me.uid?"you":m.name)}"></button>`:""}`;
       box.appendChild(div);
     });
     box.scrollTop=box.scrollHeight;
@@ -779,14 +886,38 @@ function openChat(id){
 }
 $("cform").onsubmit=async ev=>{
   ev.preventDefault();const t=$("cin").value.trim();if(!t||!chatId)return;$("cin").value="";
-  try{await addDoc(collection(db,"needs",chatId,"messages"),{uid:me.uid,name:me.displayName||"Neighbor",text:t.slice(0,500),created:Date.now()})}catch(e){fail(e)}
+  try{await sendMsg(t)}catch(e){fail(e)}
   $("cin").focus();
 };
 $("cclose").onclick=()=>cdlg.close();
+$("cmsgs").addEventListener("click",e=>{const b=e.target.closest(".imgbtn");if(b)b.classList.toggle("on")});
+$("cphoto").onclick=()=>$("cfile").click();
+$("cfile").onchange=async e=>{
+  const f=e.target.files[0];e.target.value="";if(!f||!chatId)return;
+  if(!/^image\//.test(f.type)){toast("Pick an image file.");return}
+  try{
+    const img=await new Promise((ok,no)=>{const i=new Image(),u=URL.createObjectURL(f);i.onload=()=>{URL.revokeObjectURL(u);ok(i)};i.onerror=no;i.src=u});
+    const k=Math.min(1,800/Math.max(img.width,img.height)),c=document.createElement("canvas");
+    c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+    c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+    const url=c.toDataURL("image/jpeg",.7);
+    if(url.length>400000){toast("That photo is too big. Try another.");return}
+    await sendMsg("",url);toast("Photo sent");
+  }catch(err){console.error(err);toast("Couldn't send that photo.")}
+};
 cdlg.addEventListener("close",()=>{stopChat();chatId=null});
 cdlg.addEventListener("click",e=>{if(e.target===cdlg)cdlg.close()});
 $("appOnly").onchange=e=>{appOnly=e.target.checked;render()};
 
+$("hideDone").onchange=e=>{hideDone=e.target.checked;render()};
+const bigOn=()=>{try{return localStorage.getItem("big")==="1"}catch{return false}};
+function syncBig(){document.documentElement.classList.toggle("big",bigOn());$("textBtn").setAttribute("aria-pressed",bigOn())}
+$("textBtn").onclick=()=>{try{localStorage.setItem("big",bigOn()?"0":"1")}catch{}syncBig()};
+syncBig();
+$("tabR").parentElement.addEventListener("keydown",e=>{
+  if(!["ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;
+  e.preventDefault();tab=(e.key==="ArrowLeft"||e.key==="Home")?"needs":"vols";render();$(tab==="needs"?"tabR":"tabV").focus();
+});
 syncTheme();render();
 </script>
 </body>
