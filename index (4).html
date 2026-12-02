@@ -1,0 +1,924 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Livingston Helpers</title>
+<meta name="theme-color" content="#14213d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+:root{
+  --bg:#f3f6fb;--surface:#ffffff;--surface-2:#eaf0f9;--ink:#14213d;--muted:#566178;--line:#d9e1ee;
+  --accent:#f0a920;--accent-ink:#14213d;--accent-soft:#fdf0cf;
+  --help:#1d5fd8;--help-soft:#e4edfc;--vol:#0b7a5e;--vol-soft:#dcf2ea;--danger:#b42318;
+  --font-display:'Bricolage Grotesque',Figtree,system-ui,sans-serif;
+  --font-body:Figtree,system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0d1526;--surface:#15213a;--surface-2:#1b2a49;--ink:#eaf0fb;--muted:#9fadc7;--line:#26365a;
+  --accent:#f4b73d;--accent-ink:#14213d;--accent-soft:#3a3014;
+  --help:#7aa9ff;--help-soft:#1c2f57;--vol:#45d1a8;--vol-soft:#143a38;--danger:#ff8a7a;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0d1526;--surface:#15213a;--surface-2:#1b2a49;--ink:#eaf0fb;--muted:#9fadc7;--line:#26365a;
+  --accent:#f4b73d;--accent-ink:#14213d;--accent-soft:#3a3014;
+  --help:#7aa9ff;--help-soft:#1c2f57;--vol:#45d1a8;--vol-soft:#143a38;--danger:#ff8a7a;color-scheme:dark}
+
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.55 var(--font-body);-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--bg)}
+h1,h2,h3{font-family:var(--font-display);margin:0;text-wrap:balance}
+p{margin:0}
+.wrap{max-width:1080px;margin-inline:auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+:focus-visible{outline:3px solid var(--help);outline-offset:2px}
+
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:12px}
+.logo{display:flex;align-items:center;gap:10px;font:800 1.25rem var(--font-display);letter-spacing:-.01em}
+.mark{position:relative;width:30px;height:18px;flex:none}
+.mark i{position:absolute;top:0;width:18px;height:18px;border-radius:50%}
+.mark i:first-child{left:0;background:var(--help)}
+.mark i:last-child{right:0;background:var(--vol);box-shadow:0 0 0 2px var(--bg)}
+.bar-right{display:flex;align-items:center;gap:10px}
+.place{display:inline-flex;align-items:center;gap:6px;font-size:.88rem;font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:5px 12px;background:var(--surface)}
+.icon-btn{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0}
+.icon-btn:hover{background:var(--surface-2)}
+
+.btn{font:600 1rem var(--font-body);display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;padding:12px 20px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;min-height:44px}
+.btn:hover{background:var(--surface-2)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{filter:brightness(1.05)}
+.btn.sm{min-height:38px;padding:7px 14px;font-size:.92rem;border-color:var(--line);background:var(--surface)}
+.btn.sm:hover{background:var(--surface-2)}
+.btn.sm.primary{background:var(--accent);border-color:var(--accent)}
+
+.hero{display:grid;gap:32px;padding-block:44px 28px;grid-template-columns:minmax(0,1fr)}
+.hero h1{font-size:clamp(2.2rem,6vw,3.8rem);font-weight:800;letter-spacing:-.025em;line-height:1.04}
+.hero .lede{font-size:1.15rem;color:var(--muted);max-width:52ch;margin-top:16px}
+.cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:26px}
+.stats{display:flex;gap:28px;flex-wrap:wrap;margin-top:28px;color:var(--muted);font-size:.92rem}
+.stats b{display:block;font:800 1.9rem/1.1 var(--font-display);color:var(--ink);font-variant-numeric:tabular-nums}
+.how{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:22px;align-self:start}
+.how h2{font-size:1.05rem;margin-bottom:14px}
+.how ol{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.how li{display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px;align-items:start}
+.how li span{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:800 .9rem var(--font-display);background:var(--accent-soft);color:var(--ink)}
+.how li b{display:block;line-height:1.3}
+.how li small{color:var(--muted);font-size:.9rem}
+@media (min-width:860px){.hero{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:48px;align-items:center}}
+
+.board{padding-top:18px}
+.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.seg{display:inline-flex;background:var(--surface-2);border-radius:14px;padding:4px;gap:4px}
+.seg button{font:600 .95rem var(--font-body);border:0;background:transparent;color:var(--muted);padding:9px 16px;border-radius:10px;cursor:pointer;display:inline-flex;gap:8px;align-items:center;min-height:40px}
+.seg button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(10,20,40,.18)}
+.seg .n{font-size:.8rem;font-variant-numeric:tabular-nums;background:var(--line);border-radius:99px;padding:1px 8px;color:var(--ink)}
+.search{position:relative;flex:1 1 220px;max-width:360px;min-width:0}
+.search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+input[type=text],input[type=search],input[type=number],select{font:inherit;color:var(--ink);background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;width:100%;min-height:44px}
+.search input{padding-left:38px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.chip{font:600 .88rem var(--font-body);border:1.5px solid var(--line);background:var(--surface);color:var(--ink);border-radius:99px;padding:6px 14px;cursor:pointer;min-height:36px}
+.chip:hover{background:var(--surface-2)}
+.chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.count{margin:18px 0 12px;color:var(--muted);font-size:.92rem}
+.note{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:var(--accent-soft);border-radius:12px;padding:10px 14px;margin-top:16px;font-size:.92rem}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.top{display:flex;align-items:center;gap:10px;min-width:0}
+.av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;flex:none;font:800 .95rem var(--font-display);background:var(--help-soft);color:var(--help)}
+.v .av{background:var(--vol-soft);color:var(--vol)}
+.who{min-width:0;flex:1}
+.who b{display:block;line-height:1.25;overflow-wrap:anywhere}
+.kind{font-size:.74rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--help)}
+.v .kind{color:var(--vol)}
+.card h3{font-size:1.2rem;font-weight:600;line-height:1.2;overflow-wrap:anywhere}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{display:inline-block;font-size:.8rem;font-weight:600;padding:3px 10px;border-radius:99px;border:1px solid var(--line);background:var(--surface-2)}
+.tag.hit{background:var(--vol-soft);border-color:transparent;color:var(--vol)}
+.tag.urg{background:var(--accent-soft);border-color:var(--accent)}
+.tag.sample{border-style:dashed;background:transparent;color:var(--muted)}
+.meta{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--muted);font-size:.9rem}
+.meta span{display:inline-flex;align-items:center;gap:6px}
+.card .row{margin-top:auto;display:flex;gap:8px;flex-wrap:wrap}
+.matched-box{display:flex;gap:10px;align-items:flex-start;background:var(--vol-soft);color:var(--ink);border-radius:12px;padding:12px;margin-top:auto}
+.matched-box svg{color:var(--vol);flex:none;margin-top:2px}
+.matched-box small{display:block;color:var(--muted);font-size:.88rem}
+.panel{background:var(--surface-2);border-radius:14px;padding:10px;display:grid;gap:8px}
+.panel h4{margin:2px 4px;font:700 .85rem var(--font-body);color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+.cand{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:8px}
+.cand .line{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.cand b{overflow-wrap:anywhere}
+.empty{grid-column:1/-1;text-align:center;padding:44px 20px;border:2px dashed var(--line);border-radius:18px;color:var(--muted);display:grid;gap:14px;justify-items:center}
+.empty h3{color:var(--ink);font-size:1.2rem}
+
+dialog{border:0;border-radius:22px;padding:0;width:calc(100% - 32px);max-width:500px;max-height:calc(100dvh - 32px);overflow:auto;background:var(--surface);color:var(--ink)}
+dialog::backdrop{background:rgba(8,14,28,.62)}
+.sheet{padding:24px;display:grid;gap:4px}
+.sheet-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.sheet-head h2{font-size:1.5rem}
+.sheet p.sub{color:var(--muted);font-size:.95rem;margin-top:4px}
+label.f{display:block;font-weight:600;margin:16px 0 6px}
+.hint{color:var(--muted);font-size:.86rem;margin-top:6px}
+.pick{display:flex;flex-wrap:wrap;gap:8px}
+.pick label{margin:0;position:relative}
+.pick input{position:absolute;opacity:0;inset:0;width:100%;height:100%;cursor:pointer;margin:0}
+.pick span{display:inline-block;border:1.5px solid var(--line);border-radius:99px;padding:7px 14px;font-weight:500;font-size:.92rem;background:var(--surface)}
+.pick input:checked+span{background:var(--vol-soft);border-color:var(--vol);color:var(--ink);font-weight:600}
+.pick input:focus-visible+span{outline:3px solid var(--help);outline-offset:2px}
+.town{display:flex;align-items:center;gap:8px;background:var(--surface-2);border-radius:12px;padding:11px 14px;font-weight:600}
+.urgent{display:flex;align-items:center;gap:10px;margin-top:16px;font-weight:600;cursor:pointer}
+.urgent input{width:20px;height:20px;accent-color:var(--accent)}
+.err{color:var(--danger);font-weight:600;font-size:.92rem;margin-top:12px;min-height:1.2em}
+.actions{display:flex;gap:10px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);opacity:0;pointer-events:none;z-index:40;background:var(--ink);color:var(--bg);font-weight:600;border-radius:12px;padding:12px 18px;max-width:calc(100% - 32px);text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:no-preference){
+  .toast{transition:opacity .2s,transform .2s}
+  .card{transition:transform .15s,box-shadow .15s}
+  .card:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(10,20,40,.12)}
+}
+
+footer{margin-block:56px 36px;border-top:1px solid var(--line);padding-top:22px}
+footer ul{list-style:none;margin:0;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));color:var(--muted);font-size:.9rem}
+footer b{display:block;color:var(--ink);margin-bottom:2px}
+
+.you{font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:var(--accent-soft);border-radius:99px;padding:2px 8px;margin-left:6px;vertical-align:middle}
+.btn.sm.danger{color:var(--danger)}
+.notice{display:flex;gap:12px;align-items:flex-start;background:var(--vol-soft);border-radius:14px;padding:14px 16px;margin-bottom:16px}
+.notice svg{color:var(--vol);flex:none;margin-top:2px}
+.notice b{display:block}
+.notice div div{font-size:.92rem;overflow-wrap:anywhere}
+#status .note{margin-top:0;margin-bottom:16px}
+
+.badge{display:inline-block;font-size:.68rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;background:var(--vol-soft);color:var(--vol);border-radius:99px;padding:2px 8px;margin-left:6px;vertical-align:middle}
+.msgs{height:min(50vh,320px);overflow:auto;background:var(--surface-2);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.msg{max-width:82%;align-self:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:8px 12px;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:var(--help-soft);border-color:transparent}
+.msg small{display:block;color:var(--muted);font-size:.74rem;font-weight:600}
+.chatform{display:flex;gap:8px;margin-top:12px}
+.chatform input{flex:1;min-width:0}
+
+.bar-right{flex-wrap:wrap;justify-content:flex-end}
+.impact{padding-top:8px}.impact h2{font-size:1.2rem;margin-bottom:12px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px}
+.tile b{display:block;font:800 1.6rem/1.1 var(--font-display);font-variant-numeric:tabular-nums}
+.tile span{color:var(--muted);font-size:.85rem}
+.bars{margin-top:14px;display:grid;gap:8px}
+.bar-row{display:grid;grid-template-columns:minmax(90px,150px) 1fr 36px;gap:10px;align-items:center;font-size:.9rem}
+.bar-row i{display:block;height:10px;border-radius:99px;background:var(--help);min-width:4px}
+.bar-row span:last-child{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+.chatbar{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--danger);margin-left:6px}
+.tbl{width:100%;border-collapse:collapse;margin-top:12px;font-size:.92rem}
+.tbl th,.tbl td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left}
+.tips{padding-left:18px;margin:8px 0;display:grid;gap:6px}
+.row2{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0}
+@media print{body>*:not(#hdlg){display:none!important}#hdlg{position:static;max-width:none;width:100%;max-height:none}#hdlg::backdrop{display:none}.noprint{display:none!important}}
+.map{height:300px;border-radius:14px;margin-top:12px;position:relative;z-index:0}
+a.btn{text-decoration:none}
+.skip{position:absolute;left:-999px;top:0;z-index:50;background:var(--accent);color:var(--accent-ink);padding:10px 16px;border-radius:0 0 12px 0;font-weight:700}
+.skip:focus{left:0}
+#list:focus{outline:none}
+html.big{font-size:125%}
+.review{background:var(--surface-2);border-radius:12px;padding:10px 12px;display:grid;gap:8px;font-size:.92rem;overflow-wrap:anywhere}
+.review .row{margin-top:0}
+.imgbtn{border:0;padding:0;background:none;cursor:zoom-in;display:block;margin-top:6px}
+.imgbtn img{max-width:100%;max-height:200px;border-radius:10px;display:block}
+.imgbtn.on img{max-height:none}
+[hidden]{display:none!important}
+</style>
+
+</head>
+<body>
+<a class="skip" href="#list">Skip to the board</a>
+<header class="bar">
+  <div class="wrap">
+    <div class="logo"><span class="mark" aria-hidden="true"><i></i><i></i></span>Livingston Helpers</div>
+    <div class="bar-right">
+      <span class="place" id="place"></span>
+      <span class="place" id="who" hidden></span>
+      <button class="btn sm" id="hoursBtn" type="button" hidden>My hours</button>
+      <button class="btn sm" id="safeBtn" type="button">Safety</button>
+      <button class="btn sm" id="authBtn" type="button">Sign in with Google</button>
+      <button class="btn sm" id="textBtn" type="button" aria-pressed="false">Larger text</button>
+      <button class="icon-btn" id="theme" type="button" aria-label="Switch theme"></button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <div>
+      <h1>Someone nearby needs a hand. Someone nearby has the time.</h1>
+      <p class="lede">Livingston Helpers matches people who need help with volunteers who can give it, right here in Livingston, NJ. Sign in once, and everyone sees the same live board.</p>
+      <div class="cta">
+        <button class="btn primary" id="openNeed" type="button">I need help</button>
+        <button class="btn" id="openVol" type="button">I want to volunteer</button>
+      </div>
+      <div class="stats">
+        <div><b id="sOpen">0</b>open requests</div>
+        <div><b id="sVol">0</b>volunteers</div>
+        <div><b id="sMatch">0</b>matches made</div>
+        <div><b id="sHrs">0</b>volunteer hours</div>
+      </div>
+    </div>
+    <aside class="how" aria-label="How it works">
+      <h2>How it works</h2>
+      <ol>
+        <li><span>1</span><div><b>Post or offer</b><small>Neighbors describe what they need. Volunteers pick the kinds of help they can give.</small></div></li>
+        <li><span>2</span><div><b>See the best fits</b><small>Open your request to see volunteers ranked by category and urgency.</small></div></li>
+        <li><span>3</span><div><b>Connect</b><small>Your street address stays hidden until you connect with a volunteer. Then only that volunteer can see it.</small></div></li>
+      </ol>
+    </aside>
+  </section>
+
+  <section class="impact" id="impact" aria-label="Community impact" hidden>
+    <h2>Community impact</h2>
+    <div class="tiles" id="tiles"></div>
+    <div class="bars" id="bars"></div>
+  </section>
+
+  <section class="board" aria-label="Community board">
+    <div id="status"></div>
+    <div id="mine"></div>
+    <div id="alerts"></div>
+    <div class="controls">
+      <div class="seg" role="tablist" aria-label="Board view">
+        <button role="tab" id="tabR" type="button" aria-selected="true" aria-controls="list">Requests <span class="n" id="nR">0</span></button>
+        <button role="tab" id="tabV" type="button" aria-selected="false" aria-controls="list">Volunteers <span class="n" id="nV">0</span></button>
+      </div>
+      <div class="search">
+        <label class="sr" for="search">Search the board</label>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="search" id="search" placeholder="Search by name or task" autocomplete="off" maxlength="60">
+      </div>
+    </div>
+    <div class="chips" id="chips" role="group" aria-label="Filter by category"></div>
+    <label class="urgent" for="appOnly"><input type="checkbox" id="appOnly"> Approved only <span class="hint" style="margin:0">(verified lps-students.org accounts)</span></label>
+    <label class="urgent" for="hideDone"><input type="checkbox" id="hideDone" checked> Hide finished requests</label>
+    <p class="count" id="count" role="status" aria-live="polite"></p>
+    <div class="grid" id="list" role="tabpanel" tabindex="-1"></div>
+  </section>
+
+  <footer>
+    <ul>
+      <li><div><b>Sign-in required</b>Only signed-in people can see the board. Your Google name is shown on your posts. Your email is never shown.</div></li>
+      <li><div><b>Livingston, NJ only</b>Livingston Helpers serves Livingston, NJ only. Street addresses are visible only to you and the volunteer you connect with.</div></li>
+      <li><div><b>Keep it general</b>Never post health records or other sensitive details.</div></li>
+    </ul>
+  </footer>
+</main>
+
+<dialog id="dlg" aria-labelledby="dlgTitle"><form id="form" class="sheet"></form></dialog>
+<dialog id="mdlg" aria-labelledby="mtitle"><div class="sheet" id="mbody"></div></dialog>
+<dialog id="hdlg" aria-labelledby="htitle"><div class="sheet" id="hbody"></div></dialog>
+<dialog id="sdlg" aria-labelledby="stitle"><div class="sheet" id="sbody"></div></dialog>
+<dialog id="cdlg" aria-labelledby="ctitle"><div class="sheet">
+  <div class="sheet-head"><div><h2 id="ctitle">Chat</h2><p class="sub" id="csub"></p></div><button class="icon-btn" type="button" id="cclose" aria-label="Close">×</button></div>
+  <div class="msgs" id="cmsgs" aria-live="polite"></div>
+  <div class="chatbar"><label class="hint" style="margin:0"><input type="checkbox" id="snd" checked> Sound</label><span style="flex:1"></span><button class="btn sm" type="button" id="cReport">Report</button><button class="btn sm danger" type="button" id="cBlock">Block</button></div>
+  <form id="cform" class="chatform"><input type="file" id="cfile" accept="image/*" hidden><button class="btn" type="button" id="cphoto" aria-label="Attach a photo">Photo</button><input type="text" id="cin" maxlength="500" placeholder="Write a message" autocomplete="off" aria-label="Message"><button class="btn primary" type="submit">Send</button></form>
+  <p class="hint">Photos are only seen by you and your match. Don't send photos with personal info.</p>
+</div></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js" defer></script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {initializeFirestore,collection,doc,onSnapshot,query,orderBy,limit,writeBatch,setDoc,updateDoc,deleteDoc,getDoc,addDoc,deleteField} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const firebaseConfig={
+  apiKey:"AIzaSyDdzv_gd1Yf2NY94MlXp016Kb5kStj59aA",
+  authDomain:"livingston-helpers1.firebaseapp.com",
+  projectId:"livingston-helpers1",
+  storageBucket:"livingston-helpers1.firebasestorage.app",
+  messagingSenderId:"639276067226",
+  appId:"1:639276067226:web:f67fcb36f7b2609b56b223"
+};
+const app=initializeApp(firebaseConfig);
+const auth=getAuth(app);
+const db=initializeFirestore(app,{experimentalAutoDetectLongPolling:true});
+
+const CATS=["Groceries & errands","Tech help","Rides","Tutoring","Home repair","Companionship","Translation","Meals","Snow shoveling"];
+const AREA="Livingston, NJ";
+const BADGE=' <span class="badge" title="Verified lps-students.org account">✓ Approved</span>';
+const isSchool=u=>!!(u&&u.emailVerified&&/@lps-students\.org$/i.test(u.email||""));
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ico=(d,s)=>`<svg viewBox="0 0 24 24" width="${s||16}" height="${s||16}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const IC={
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  pin:'<path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+  check:'<circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5-6"/>',
+  x:'<path d="M6 6l12 12M18 6 6 18"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>'
+};
+
+let me=null,authReady=false,needs=[],vols=[],unsubs=[],pending=null,reviews=[],isAdmin=false;
+const addr={};
+const addrGeo={};
+const loaded={needs:false,vols:false};
+let hideDone=true,tab="needs",cat="",q="",statusMsg="",appOnly=false,chatId=null,chatUnsub=null;
+let blocked={},chatOther=null;
+const openPanels=new Set();
+
+const nameOf=(id,name)=>(me&&id===me.uid?(me.displayName||name||"You"):(name||"A neighbor"));
+function initials(name){const p=String(name||"N").trim().split(/\s+/);return esc(((p[0]||"N")[0]+(p[1]?p[1][0]:"")).toUpperCase())}
+function score(n,v){let s=v.cats.includes(n.cat)?3:0;if(!s)return 0;if(n.urgent)s+=1;return s}
+const fmtH=x=>String(Math.round((+x||0)*100)/100);
+const volHours=id=>needs.reduce((t,n)=>t+(n.completed&&n.matchedVolId===id?(+n.hours||0):0),0);
+const volVerified=id=>needs.reduce((t,n)=>t+(n.confirmed&&n.matchedVolId===id?(+n.hours||0):0),0);
+const safeRow=(uid,name,kind,id)=>`<div class="row"><button class="btn sm" type="button" data-report="${kind}|${esc(id)}|${esc(uid)}">Report</button><button class="btn sm" type="button" data-block="${esc(uid)}" data-name="${esc(name||"")}">Block</button></div>`;
+const matchesQuery=t=>!q||t.toLowerCase().includes(q.toLowerCase());
+const whenLine=w=>`<span>${ico(IC.clock)}${esc(w)}</span><span>${ico(IC.pin)}${AREA}</span>`;
+
+const rev=id=>reviews.find(r=>r.id===id);
+const votesOf=r=>{const v=Object.values(r.votes||{}),u=v.filter(x=>x==="unfair").length;return {u,f:v.length-u}};
+const gone=r=>r.status==="removed"||(r.status==="disputed"&&votesOf(r).u>=3&&votesOf(r).u>votesOf(r).f);
+const starsHtml=n=>`<span role="img" aria-label="${n} out of 5 stars"><span aria-hidden="true">${"★".repeat(n)+"☆".repeat(5-n)}</span></span>`;
+function ratingLine(id){
+  const r=reviews.filter(x=>x.volId===id&&!gone(x));
+  if(!r.length)return"";
+  const a=Math.round(r.reduce((t,x)=>t+(+x.stars||0),0)/r.length*10)/10;
+  return `<div class="meta"><span role="img" aria-label="Average rating ${a} out of 5 from ${r.length} review${r.length>1?"s":""}">★ ${a} (${r.length})</span></div>`;
+}
+function reviewBlock(n){
+  if(!me)return"";
+  const r=rev(n.id),mine=n.ownerId===me.uid,vol=n.matchedVolId===me.uid,id=esc(n.id);
+  if(!r)return mine?`<div class="row"><button class="btn sm primary" type="button" data-review="${id}">Leave a review</button></div>`:"";
+  if(gone(r))return (mine||vol||isAdmin)?`<div class="review"><span class="hint" style="margin:0">This review was removed.</span>${isAdmin?`<div class="row"><button class="btn sm" type="button" data-radmin="${id}|live">Restore</button></div>`:""}</div>`:"";
+  const {u,f}=votesOf(r),mv=(r.votes||{})[me.uid],B=[];
+  if(vol&&r.status==="live")B.push(`<button class="btn sm" type="button" data-rdispute="${id}">Report this review</button>`);
+  if(mine){B.push(`<button class="btn sm" type="button" data-review="${id}">Edit review</button>`);if(r.status==="disputed")B.push(`<button class="btn sm danger" type="button" data-ragree="${id}">Agree and remove</button>`)}
+  if(!mine&&!vol&&r.status==="disputed")B.push(`<button class="btn sm" type="button" data-rvote="${id}|fair" aria-pressed="${mv==="fair"}">Fair</button><button class="btn sm" type="button" data-rvote="${id}|unfair" aria-pressed="${mv==="unfair"}">Unfair</button>`);
+  if(isAdmin&&r.status==="disputed")B.push(`<button class="btn sm danger" type="button" data-radmin="${id}|removed">Remove review</button><button class="btn sm" type="button" data-radmin="${id}|live">Dismiss dispute</button>`);
+  return `<div class="review"><div>${starsHtml(+r.stars)} <b>${esc(r.ownerName||"Neighbor")}</b></div>${r.text?`<div>${esc(r.text)}</div>`:""}${r.status==="disputed"?`<div class="tags"><span class="tag urg">Under review: ${esc(r.disputeReason||"reported")}</span></div>${u+f?`<span class="hint" style="margin:0">${f} fair · ${u} unfair votes from neighbors</span>`:""}`:""}${B.length?`<div class="row">${B.join("")}</div>`:""}</div>`;
+}
+function panel(n){
+  const r=vols.filter(v=>v.id!==me.uid&&!blocked[v.id]&&Array.isArray(v.cats)).map(v=>({v,s:score(n,v)})).filter(x=>x.s).sort((a,b)=>b.s-a.s).slice(0,3);
+  if(!r.length)return `<div class="panel"><h4>Best matches</h4><p class="hint" style="margin:2px 4px 4px">No volunteer offers ${esc(n.cat)} yet. Share this page to recruit some.</p></div>`;
+  return `<div class="panel"><h4>Best matches</h4>`+r.map(x=>`<div class="cand">
+    <div class="line"><b>${esc(nameOf(x.v.id,x.v.name))}${x.v.approved?BADGE:""}</b><button class="btn sm primary" type="button" data-connect="${esc(n.id)}" data-vol="${esc(x.v.id)}">Connect</button></div>
+    <div class="meta"><span>${ico(IC.clock)}${esc(x.v.when)}</span>${x.v.minor?"<span>Teen volunteer, parent aware. Consider meeting at the door with another adult home.</span>":""}</div>
+    <div class="tags">${x.v.cats.map(c=>`<span class="tag${c===n.cat?" hit":""}">${esc(c)}</span>`).join("")}</div></div>`).join("")+`</div>`;
+}
+function needCard(n){
+  const mine=me&&n.ownerId===me.uid,open=openPanels.has(n.id);
+  const del=mine?`<button class="btn sm danger" type="button" data-del="${esc(n.id)}">Remove</button>`:"";
+  let foot="";
+  if(n.matchedVolId){
+    const a=addr[n.id];
+    foot=`<div class="matched-box">${ico(IC.check,20)}<div><b>${n.completed?"Completed by ":"Matched with "}${esc(nameOf(n.matchedVolId,n.matchedVolName))}</b>${n.completed?`<small>${fmtH(n.hours)} volunteer hours logged${n.confirmed?" · confirmed by requester":" · awaiting confirmation"}</small>`:""}${a?`<small>Address: ${esc(a)}</small>`:'<small>Address shared with the volunteer</small>'}</div></div><div class="row">${(mine||n.matchedVolId===me.uid)?`<button class="btn sm primary" type="button" data-chat="${esc(n.id)}">Chat${unread.has(n.id)?'<span class="dot"></span>':""}</button>`:""}${n.matchedVolId===me.uid?`<button class="btn sm" type="button" data-map="${esc(n.id)}">Map & distance</button>`:""}${n.matchedVolId===me.uid&&!n.completed?`<button class="btn sm primary" type="button" data-done="${esc(n.id)}">Mark complete</button>`:""}${mine&&n.completed&&!n.confirmed?`<button class="btn sm primary" type="button" data-confirm="${esc(n.id)}">Confirm ${fmtH(n.hours)} hours</button>`:""}${(mine||n.matchedVolId===me.uid)&&!n.completed?`<button class="btn sm" type="button" data-unmatch="${esc(n.id)}">Cancel match</button>`:""}${del}</div>`;
+  }else if(mine){
+    foot=`<div class="row"><button class="btn sm" type="button" data-find="${esc(n.id)}" aria-expanded="${open}">${open?"Hide matches":"Find volunteers"}</button>${del}</div>${open?panel(n):""}`;
+  }
+  if(n.matchedVolId&&n.completed)foot+=reviewBlock(n);
+  return `<article class="card"><div class="top"><div class="av" aria-hidden="true">${initials(n.ownerName)}</div><div class="who"><span class="kind">Needs help</span><b>${esc(nameOf(n.ownerId,n.ownerName))}${n.approved?BADGE:""}${mine?' <span class="you">you</span>':""}</b></div></div>
+    <h3>${esc(n.title)}</h3>
+    <div class="tags"><span class="tag">${esc(n.cat)}</span>${n.urgent?'<span class="tag urg">Urgent</span>':""}${n.addrOk?'<span class="tag hit">Address checked</span>':""}</div>
+    <div class="meta">${whenLine(n.when)}</div>${foot}${mine?"":safeRow(n.ownerId,n.ownerName,"request",n.id)}</article>`;
+}
+function volCard(v){
+  const mine=me&&v.id===me.uid;
+  const act=mine?`<div class="row"><button class="btn sm" type="button" data-act="edit-vol">Edit</button><button class="btn sm danger" type="button" data-delvol="1">Remove</button></div>`:"";
+  return `<article class="card v"><div class="top"><div class="av" aria-hidden="true">${initials(v.name)}</div><div class="who"><span class="kind">Volunteer</span><b>${esc(nameOf(v.id,v.name))}${v.approved?BADGE:""}${mine?' <span class="you">you</span>':""}</b></div></div>
+    <div class="tags">${v.cats.map(c=>`<span class="tag">${esc(c)}</span>`).join("")}</div>
+    <div class="meta">${whenLine(v.when)}</div>${ratingLine(v.id)}${volHours(v.id)?`<div class="meta"><span>${ico(IC.check)}${fmtH(volHours(v.id))} volunteer hours (${fmtH(volVerified(v.id))} verified)</span></div>`:""}${mine?"":safeRow(v.id,v.name,"volunteer",v.id)}${act}</article>`;
+}
+
+function render(){
+  const signedIn=!!me;
+  $("sOpen").textContent=signedIn?needs.filter(n=>!n.matchedVolId).length:"–";
+  $("sVol").textContent=signedIn?vols.length:"–";
+  $("sMatch").textContent=signedIn?needs.filter(n=>n.matchedVolId).length:"–";
+  $("sHrs").textContent=signedIn?fmtH(needs.reduce((t,n)=>t+(n.completed?(+n.hours||0):0),0)):"–";
+  renderImpact(signedIn);
+  $("nR").textContent=signedIn?needs.length:0;$("nV").textContent=signedIn?vols.length:0;
+  $("tabR").setAttribute("aria-selected",tab==="needs");$("tabV").setAttribute("aria-selected",tab==="vols");
+  $("tabR").tabIndex=tab==="needs"?0:-1;$("tabV").tabIndex=tab==="vols"?0:-1;
+  $("chips").innerHTML=['<button class="chip" type="button" data-cat="" aria-pressed="'+(cat==="")+'">All</button>']
+    .concat(CATS.map(c=>`<button class="chip" type="button" data-cat="${esc(c)}" aria-pressed="${cat===c}">${esc(c)}</button>`)).join("");
+
+  $("authBtn").textContent=signedIn?"Sign out":"Sign in with Google";
+  const w=$("who");if(signedIn){w.hidden=false;w.textContent=me.displayName||"Signed in"}else w.hidden=true;
+  $("status").innerHTML=statusMsg?`<div class="note"><span>${esc(statusMsg)}</span></div>`:"";
+
+  const got=signedIn?needs.filter(n=>n.matchedVolId===me.uid):[];
+  $("mine").innerHTML=got.length?`<div class="notice">${ico(IC.check,20)}<div><b>You've been matched</b>${got.map(n=>`<div>${esc(nameOf(n.ownerId,n.ownerName))} · ${esc(n.title)} · ${esc(n.when)}${addr[n.id]?" · "+esc(addr[n.id]):""}</div>`).join("")}</div></div>`:"";
+
+  if(!authReady){$("count").textContent="";$("list").innerHTML=`<div class="empty"><h3>Loading</h3><p>Checking your sign-in.</p></div>`;return}
+  if(!signedIn){
+    $("count").textContent="";
+    $("list").innerHTML=`<div class="empty"><h3>Sign in to see the board</h3><p>Livingston Helpers is for neighbors. Sign in with Google to browse requests, offer help, or ask for it.</p><button class="btn primary" type="button" data-act="signin">Sign in with Google</button></div>`;
+    return;
+  }
+  let items,html;
+  if(tab==="needs"){
+    items=needs.filter(n=>(!cat||n.cat===cat)&&!blocked[n.ownerId]&&(!appOnly||n.approved)&&!(hideDone&&n.completed&&n.confirmed&&(!rev(n.id)?n.ownerId!==me.uid:rev(n.id).status!=="disputed"))&&matchesQuery(n.title+" "+(n.ownerName||"")+" "+n.cat));
+    items.sort((a,b)=>(!!a.matchedVolId-!!b.matchedVolId)||((b.urgent?1:0)-(a.urgent?1:0)));
+    html=items.map(needCard).join("");
+    $("count").textContent=items.length+(items.length===1?" request":" requests")+(cat?" in "+cat:"");
+  }else{
+    items=vols.filter(v=>Array.isArray(v.cats)&&(!cat||v.cats.includes(cat))&&!blocked[v.id]&&(!appOnly||v.approved)&&matchesQuery((v.name||"")+" "+v.cats.join(" ")));
+    html=items.map(volCard).join("");
+    $("count").textContent=items.length+(items.length===1?" volunteer":" volunteers")+(cat?" offering "+cat:"");
+  }
+  if(!items.length){
+    const filtered=cat||q||appOnly,kind=tab==="needs"?"requests":"volunteers";
+    const waiting=!(loaded.needs&&loaded.vols);
+    html=`<div class="empty"><h3>${waiting?"Loading the board":filtered?"Nothing matches that search":"No "+kind+" yet"}</h3>
+      <p>${waiting?"Fetching the latest posts.":filtered?"Try another category or clear the search.":(tab==="needs"?"Be the first neighbor to ask for a hand.":"Be the first neighbor to offer your time.")}</p>
+      ${waiting?"":filtered?'<button class="btn sm" type="button" data-act="clear-filters">Clear filters</button>':`<button class="btn primary" type="button" data-act="${tab==="needs"?"new-need":"new-vol"}">${tab==="needs"?"Post a request":"Join as a volunteer"}</button>`}</div>`;
+  }
+  $("list").innerHTML=html;
+}
+
+let toastT;
+function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("show"),4200)}
+function fail(e){
+  console.error(e);
+  if(e&&e.code==="permission-denied")toast("Not allowed. Check that the database rules are published.");
+  else if(e&&e.code==="unavailable")toast("No connection. Try again in a moment.");
+  else toast("Couldn't save that. Try again.");
+}
+
+async function signIn(){
+  try{await signInWithPopup(auth,new GoogleAuthProvider())}
+  catch(e){
+    if(e&&(e.code==="auth/popup-closed-by-user"||e.code==="auth/cancelled-popup-request"))return;
+    if(e&&e.code==="auth/popup-blocked")toast("Your browser blocked the sign-in window. Allow pop-ups for this site and try again.");
+    else if(e&&e.code==="auth/unauthorized-domain")toast("This web address isn't approved for sign-in yet. Add it under Authentication, Settings, Authorized domains.");
+    else toast("Sign-in didn't work. Try again.");
+    console.error(e);
+  }
+}
+$("authBtn").onclick=()=>{me?signOut(auth):signIn()};
+
+function stop(){unsubs.forEach(u=>u());unsubs=[]}
+function onErr(e){
+  console.error(e);
+  statusMsg=e&&e.code==="permission-denied"?"The board is locked. Publish the database rules from the setup steps, then reload.":"The board can't be reached right now. Posts shown may be out of date.";
+  render();
+}
+async function loadAddresses(){
+  if(!me)return;
+  const want=needs.filter(n=>(n.ownerId===me.uid||n.matchedVolId===me.uid)&&addr[n.id]===undefined);
+  if(!want.length)return;
+  want.forEach(n=>{addr[n.id]=null});
+  await Promise.all(want.map(async n=>{
+    try{const s=await getDoc(doc(db,"needs",n.id,"private","address"));addr[n.id]=s.exists()?s.data().address:"";if(s.exists()&&s.data().lat!=null)addrGeo[n.id]={lat:s.data().lat,lng:s.data().lng}}
+    catch(e){delete addr[n.id]}
+  }));
+  render();
+}
+function start(){
+  stop();loaded.needs=loaded.vols=false;
+  unsubs.push(onSnapshot(doc(db,"users",me.uid),s=>{blocked=(s.exists()&&s.data().blocked)||{};render()},e=>console.error(e)));
+  unsubs.push(onSnapshot(query(collection(db,"needs"),orderBy("created","desc"),limit(200)),s=>{
+    needs=s.docs.map(d=>({id:d.id,...d.data()}));loaded.needs=true;statusMsg="";render();loadAddresses();syncWatchers();notifyMatches();
+  },onErr));
+  getDoc(doc(db,"admins",me.uid)).then(a=>{isAdmin=a.exists();render()}).catch(()=>{});
+  unsubs.push(onSnapshot(query(collection(db,"reviews"),orderBy("created","desc"),limit(300)),s=>{reviews=s.docs.map(d=>({id:d.id,...d.data()}));render()},e=>console.error(e)));
+  unsubs.push(onSnapshot(query(collection(db,"vols"),orderBy("updated","desc"),limit(200)),s=>{
+    vols=s.docs.map(d=>({id:d.id,...d.data()}));loaded.vols=true;render();
+  },onErr));
+}
+onAuthStateChanged(auth,u=>{
+  me=u;authReady=true;
+  if(u){start();if(pending){const k=pending;pending=null;openForm(k)}}
+  else{stop();needs=[];vols=[];reviews=[];isAdmin=false;Object.keys(addr).forEach(k=>delete addr[k]);blocked={};Object.keys(addrGeo).forEach(k=>delete addrGeo[k]);stopWatchers();primed=false;seenMatch.clear();seenDone.clear()}
+  render();
+});
+
+async function connect(needId,volId){
+  const n=needs.find(x=>x.id===needId),v=vols.find(x=>x.id===volId);
+  if(!n||!v||n.matchedVolId)return;
+  openPanels.delete(needId);
+  try{await updateDoc(doc(db,"needs",needId),{matchedVolId:volId,matchedVolName:v.name||"",matchedAt:Date.now()});toast("Matched with "+nameOf(volId,v.name))}
+  catch(e){fail(e)}
+}
+async function unmatch(id){
+  const nd=needs.find(x=>x.id===id),own=!!nd&&nd.ownerId===me.uid;
+  if(!confirm(own?"Cancel this match? Your address will no longer be shared with this volunteer.":"Withdraw from this request? The requester can then pick someone else."))return;
+  try{await updateDoc(doc(db,"needs",id),{matchedVolId:null,matchedVolName:"",matchedAt:deleteField()});toast(own?"Match cancelled. Your request is open again.":"You withdrew from this request.")}
+  catch(e){fail(e)}
+}
+async function removeNeed(id){
+  try{const b=writeBatch(db);b.delete(doc(db,"needs",id,"private","address"));b.delete(doc(db,"needs",id));await b.commit();delete addr[id];toast("Request removed")}
+  catch(e){fail(e)}
+}
+async function removeVol(){
+  try{await deleteDoc(doc(db,"vols",me.uid));toast("Volunteer profile removed")}catch(e){fail(e)}
+}
+$("list").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+  if(d.find){openPanels.has(d.find)?openPanels.delete(d.find):openPanels.add(d.find);render()}
+  else if(d.connect)connect(d.connect,d.vol);
+  else if(d.chat)openChat(d.chat);
+  else if(d.done)openDone(d.done);
+  else if(d.confirm)confirmHours(d.confirm);
+  else if(d.map)openMap(d.map);
+  else if(d.report){const [k,i,u]=d.report.split("|");openReport(k,i,u)}
+  else if(d.block)blockUser(d.block,d.name);
+  else if(d.unmatch)unmatch(d.unmatch);
+  else if(d.review)openReview(d.review);
+  else if(d.rdispute)openDispute(d.rdispute);
+  else if(d.ragree)reviewSet(d.ragree,"removed","Review removed.");
+  else if(d.rvote){const [i,v]=d.rvote.split("|");voteReview(i,v)}
+  else if(d.radmin){const [i,st]=d.radmin.split("|");reviewSet(i,st,st==="removed"?"Review removed.":"Review kept.")}
+  else if(d.del)removeNeed(d.del);
+  else if(d.delvol)removeVol();
+  else if(d.act==="signin")signIn();
+  else if(d.act==="new-need")openForm("need");
+  else if(d.act==="new-vol"||d.act==="edit-vol")openForm("vol");
+  else if(d.act==="clear-filters"){cat="";q="";appOnly=false;$("appOnly").checked=false;$("search").value="";render()}
+});
+$("chips").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;cat=b.dataset.cat;render()});
+$("search").addEventListener("input",e=>{q=e.target.value.trim();render()});
+$("tabR").onclick=()=>{tab="needs";render()};
+$("tabV").onclick=()=>{tab="vols";render()};
+
+const effTheme=()=>document.documentElement.dataset.theme||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");
+function syncTheme(){const dark=effTheme()==="dark";const b=$("theme");b.innerHTML=ico(dark?IC.sun:IC.moon,18);b.setAttribute("aria-label",dark?"Switch to light theme":"Switch to dark theme")}
+$("theme").onclick=()=>{document.documentElement.dataset.theme=effTheme()==="dark"?"light":"dark";syncTheme()};
+$("place").innerHTML=ico(IC.pin,14)+AREA;
+
+const dlg=$("dlg"),form=$("form");
+function openForm(kind){
+  if(!me){pending=kind;signIn();return}
+  const need=kind==="need",mineVol=vols.find(v=>v.id===me.uid)||null;
+  let allowUnverified=false;
+  form.innerHTML=`<div class="sheet-head"><div><h2 id="dlgTitle">${need?"Ask for help":mineVol?"Update your offer":"Offer your time"}</h2>
+    <p class="sub">${need?"Describe what you need. Volunteers who fit will be ranked for you.":"Pick the kinds of help you can give. You get one volunteer profile."}</p></div>
+    <button class="icon-btn" type="button" id="close" aria-label="Close">${ico(IC.x,18)}</button></div>
+  ${need?`<label class="f" for="f2">What do you need?</label>
+  <input type="text" id="f2" required maxlength="80" placeholder="Example: Help carrying groceries">
+  <label class="f" for="f3">Category</label>
+  <select id="f3">${CATS.map(c=>`<option>${esc(c)}</option>`).join("")}</select>
+  <label class="urgent" for="f6"><input type="checkbox" id="f6"> This is urgent</label>`
+  :`<label class="f" id="catsLabel">What can you help with?</label>
+  <div class="pick" role="group" aria-labelledby="catsLabel">${CATS.map(c=>`<label><input type="checkbox" name="c" value="${esc(c)}"${mineVol&&mineVol.cats.includes(c)?" checked":""}><span>${esc(c)}</span></label>`).join("")}</div>`}
+  <label class="f">Town</label>
+  <div class="town">${ico(IC.pin)}${AREA}</div>
+  ${need?`<label class="f" for="f7">Street address</label>
+  <input type="text" id="f7" required maxlength="90" autocomplete="street-address" placeholder="Example: 25 Maple St">
+  <p class="hint">Livingston, NJ addresses only. Only you and the volunteer you connect with can see it.</p>
+  <p class="hint">Safety: meet at the door or in a public place, and have another adult home if you can.</p>
+  <p class="hint">We check that the address exists in Livingston, NJ before posting.</p>`:""}
+  ${need?"":`<label class="f" for="f8">Age group</label><select id="f8"><option value="adult"${mineVol&&mineVol.minor?"":" selected"}>18 or older</option><option value="minor"${mineVol&&mineVol.minor?" selected":""}>Under 18</option></select><label class="urgent" for="f9"><input type="checkbox" id="f9"${mineVol&&mineVol.parentOk?" checked":""}> A parent or guardian knows I'm volunteering (required if under 18)</label>`}<label class="f" for="f5">${need?"When do you need it?":"When are you free?"}</label>
+  <input type="text" id="f5" required maxlength="40" value="${mineVol?esc(mineVol.when):""}" placeholder="${need?"Example: Thursday morning":"Example: Weeknights after 6"}">
+  <div class="err" id="err" role="alert"></div>
+  <div class="actions"><button class="btn" type="button" id="cancel">Cancel</button><button class="btn primary" type="submit" id="submitBtn">${need?"Post request":mineVol?"Save changes":"Join as volunteer"}</button></div>`;
+  $("cancel").onclick=$("close").onclick=()=>dlg.close();
+  form.onsubmit=async ev=>{
+    ev.preventDefault();
+    const when=$("f5").value.trim();
+    if(!when){$("err").textContent="Fill in every field to continue.";return}
+    const btn=$("submitBtn");
+    if(need){
+      const title=$("f2").value.trim(),address=$("f7").value.trim();
+      if(!title||!address){$("err").textContent="Fill in every field to continue.";return}
+      btn.disabled=true;
+      try{
+        let geo=null;
+        if(!allowUnverified){
+          btn.textContent="Checking address…";
+          geo=await geocode(address);
+          if(!geo){btn.disabled=false;btn.textContent="Post anyway (unverified)";allowUnverified=true;$("err").textContent="We couldn't confirm that address in Livingston, NJ. Check the street number and name, or post it anyway as unverified.";return}
+        }
+        const ref=doc(collection(db,"needs")),b=writeBatch(db);
+        b.set(ref,{ownerId:me.uid,ownerName:me.displayName||"",title,cat:$("f3").value,when,urgent:$("f6").checked,created:Date.now(),matchedVolId:null,approved:isSchool(me),addrOk:!!geo});
+        b.set(doc(db,"needs",ref.id,"private","address"),{address,lat:geo?geo.lat:null,lng:geo?geo.lng:null,verified:!!geo});
+        await b.commit();addr[ref.id]=address;if(geo)addrGeo[ref.id]={lat:geo.lat,lng:geo.lng};toast("Request posted");tab="needs";
+      }catch(e){btn.disabled=false;fail(e);return}
+    }else{
+      const cats=[...form.querySelectorAll("input[name=c]:checked")].map(x=>x.value);
+      if(!cats.length){$("err").textContent="Pick at least one thing you can help with.";return}
+      const minor=$("f8").value==="minor";
+      if(minor&&!$("f9").checked){$("err").textContent="Volunteers under 18 need a parent or guardian's OK. Check the box to continue.";return}
+      btn.disabled=true;
+      try{await setDoc(doc(db,"vols",me.uid),{name:me.displayName||"",cats,when,updated:Date.now(),approved:isSchool(me),minor,parentOk:minor&&$("f9").checked});toast(mineVol?"Offer updated":"You're on the volunteer list");tab="vols"}
+      catch(e){btn.disabled=false;fail(e);return}
+    }
+    cat="";q="";$("search").value="";dlg.close();render();
+  };
+  dlg.showModal();
+  (need?$("f2"):form.querySelector("input[name=c]")).focus();
+  if(need){$("f7").oninput=()=>{allowUnverified=false;$("submitBtn").textContent="Post request"}}
+}
+dlg.addEventListener("click",e=>{if(e.target===dlg)dlg.close()});
+$("openNeed").onclick=()=>openForm("need");
+$("openVol").onclick=()=>openForm("vol");
+
+/* ---- Sound, notifications, safety, hours report, impact ---- */
+let actx;
+const unlockAudio=()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.resume)actx.resume()}catch{}};
+addEventListener("pointerdown",unlockAudio);addEventListener("keydown",unlockAudio);
+const soundOn=()=>{try{return localStorage.getItem("snd")!=="0"}catch{return true}};
+function ding(){
+  if(!soundOn())return;
+  try{unlockAudio();const t=actx.currentTime,o=actx.createOscillator(),g=actx.createGain();
+    o.type="sine";o.frequency.setValueAtTime(880,t);o.frequency.setValueAtTime(1320,t+.1);
+    g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.25,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.4);
+    o.connect(g);g.connect(actx.destination);o.start(t);o.stop(t+.42)}catch{}
+}
+$("snd").onchange=e=>{try{localStorage.setItem("snd",e.target.checked?"1":"0")}catch{}};
+
+const watchers=new Map(),unread=new Set(),seenMatch=new Set(),seenDone=new Set();let primed=false;
+function stopWatchers(){watchers.forEach(u=>u());watchers.clear();unread.clear()}
+function syncWatchers(){
+  if(!me)return;
+  const want=new Set(needs.filter(n=>n.matchedVolId&&(n.ownerId===me.uid||n.matchedVolId===me.uid)).map(n=>n.id));
+  watchers.forEach((u,id)=>{if(!want.has(id)){u();watchers.delete(id)}});
+  want.forEach(id=>{
+    if(watchers.has(id))return;
+    let first=true;
+    watchers.set(id,onSnapshot(query(collection(db,"needs",id,"messages"),orderBy("created","desc"),limit(1)),s=>{
+      if(first){first=false;return}
+      s.docChanges().forEach(ch=>{
+        if(ch.type!=="added")return;const m=ch.doc.data();
+        if(m.uid===me.uid||blocked[m.uid]||ch.doc.metadata.hasPendingWrites)return;const cur=needs.find(x=>x.id===id);if(m.vid&&cur&&m.vid!==cur.matchedVolId)return;
+        const open=chatId===id&&cdlg.open&&!document.hidden;
+        ding();
+        if(!open){unread.add(id);toast("New message from "+(m.name||"a neighbor"));render()}
+        if(document.hidden)document.title="(new message) Livingston Helpers";
+      });
+    },e=>console.error(e)));
+  });
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)document.title="Livingston Helpers"});
+function notifyMatches(){
+  let hit=null;
+  needs.forEach(n=>{
+    if(n.matchedVolId===me.uid&&!seenMatch.has(n.id)){seenMatch.add(n.id);if(primed)hit="You've been matched with "+nameOf(n.ownerId,n.ownerName)}
+    if(n.ownerId===me.uid&&n.completed&&!seenDone.has(n.id)){seenDone.add(n.id);if(primed)hit=nameOf(n.matchedVolId,n.matchedVolName)+" logged "+fmtH(n.hours)+" hours. Please confirm."}
+  });
+  primed=true;if(hit){toast(hit);ding()}
+}
+
+async function confirmHours(id){
+  try{await updateDoc(doc(db,"needs",id),{confirmed:true,confirmedAt:Date.now()});toast("Hours confirmed. Thank you!")}catch(e){fail(e)}
+}
+async function blockUser(uid,name){
+  if(!uid||uid===me.uid)return;
+  if(!confirm("Block "+(name||"this person")+"? You won't see their posts or messages."))return;
+  try{await setDoc(doc(db,"users",me.uid),{blocked:{[uid]:name||"Neighbor"}},{merge:true});toast("Blocked "+(name||"user"));if(chatOther&&chatOther.uid===uid&&cdlg.open)cdlg.close()}catch(e){fail(e)}
+}
+async function unblockUser(uid){try{await updateDoc(doc(db,"users",me.uid),{["blocked."+uid]:deleteField()});toast("Unblocked")}catch(e){fail(e)}}
+function openReport(kind,id,uid){
+  if(!me)return;
+  form.innerHTML=`<div class="sheet-head"><div><h2 id="dlgTitle">Report a problem</h2><p class="sub">Reports are private. We use them to keep the board safe.</p></div>
+    <button class="icon-btn" type="button" id="close" aria-label="Close">${ico(IC.x,18)}</button></div>
+  <label class="f" for="rr">What's the problem?</label>
+  <select id="rr"><option>Unsafe or threatening</option><option>Harassment</option><option>Fake or spam</option><option>Asking for money</option><option>Other</option></select>
+  <label class="f" for="rd">Details (optional)</label>
+  <input type="text" id="rd" maxlength="300" placeholder="What happened?">
+  <div class="err" id="err" role="alert"></div>
+  <div class="actions"><button class="btn" type="button" id="cancel">Cancel</button><button class="btn primary" type="submit" id="submitBtn">Send report</button></div>`;
+  $("cancel").onclick=$("close").onclick=()=>dlg.close();
+  form.onsubmit=async ev=>{
+    ev.preventDefault();$("submitBtn").disabled=true;
+    try{await addDoc(collection(db,"reports"),{kind,targetId:id,targetUid:uid||"",reason:$("rr").value,details:$("rd").value.trim().slice(0,300),by:me.uid,created:Date.now()});dlg.close();toast("Report sent. Thank you.")}
+    catch(e){$("submitBtn").disabled=false;fail(e)}
+  };
+  dlg.showModal();
+}
+const sdlg=$("sdlg");
+function openSafety(){
+  const b=Object.entries(blocked);
+  $("sbody").innerHTML=`<div class="sheet-head"><h2 id="stitle">Staying safe</h2><button class="icon-btn" type="button" id="sclose" aria-label="Close">${ico(IC.x,18)}</button></div>
+  <ul class="tips"><li>Meet at the door or in a public place, with another adult home when possible.</li><li>Tell a parent or friend where you're going and when.</li><li>Volunteers never need money, passwords or bank details. Don't share them.</li><li>Use the in-app chat. Keep phone numbers and other contact details private until you trust the person.</li><li>Volunteers under 18 need a parent or guardian's OK.</li><li>Only send photos related to the task. Never send ID, bank or other personal documents.</li><li>Use Report or Block if anything feels wrong. In an emergency, call 911.</li></ul>
+  <h3 style="font-size:1.05rem;margin-top:8px">Blocked people</h3>
+  ${me?(b.length?b.map(([u,n])=>`<div class="row2"><span>${esc(n)}</span><button class="btn sm" type="button" data-unblock="${esc(u)}">Unblock</button></div>`).join(""):'<p class="hint">You haven\'t blocked anyone.</p>'):'<p class="hint">Sign in to block people.</p>'}`;
+  $("sclose").onclick=()=>sdlg.close();sdlg.showModal();
+}
+$("sbody").addEventListener("click",async e=>{const u=e.target.dataset.unblock;if(u){await unblockUser(u);const r=e.target.closest(".row2");if(r)r.remove()}});
+$("safeBtn").onclick=openSafety;
+sdlg.addEventListener("click",e=>{if(e.target===sdlg)sdlg.close()});
+
+const hdlg=$("hdlg");
+function openHours(){
+  const rows=needs.filter(n=>n.completed&&n.matchedVolId===me.uid).sort((a,b)=>(a.completedAt||0)-(b.completedAt||0));
+  const tot=rows.reduce((t,n)=>t+(+n.hours||0),0),ver=rows.filter(n=>n.confirmed).reduce((t,n)=>t+(+n.hours||0),0);
+  const dt=t=>t?new Date(t).toLocaleDateString():"";
+  $("hbody").innerHTML=`<div class="sheet-head"><div><h2 id="htitle">Volunteer hours report</h2><p class="sub">${esc(me.displayName||"Volunteer")}${isSchool(me)?" · verified lps-students.org account":""}<br>Livingston Helpers · generated ${new Date().toLocaleDateString()}</p></div><button class="icon-btn noprint" type="button" id="hclose" aria-label="Close">${ico(IC.x,18)}</button></div>
+  ${rows.length?`<table class="tbl"><thead><tr><th>Date</th><th>Task</th><th>Requester</th><th>Hours</th><th>Status</th></tr></thead><tbody>${rows.map(n=>`<tr><td>${dt(n.completedAt)}</td><td>${esc(n.title)}</td><td>${esc(n.ownerName||"Neighbor")}</td><td>${fmtH(n.hours)}</td><td>${n.confirmed?"Confirmed":"Self-reported"}</td></tr>`).join("")}</tbody></table>
+  <p style="margin-top:12px"><b>Total: ${fmtH(tot)} hours</b> (${fmtH(ver)} confirmed by the people helped)</p>`:'<p class="hint">No completed tasks yet. Hours show up here after you mark a task complete.</p>'}
+  <p class="hint">Hours are logged by the volunteer and confirmed by the person helped. This is not an official school record. Ask your school how to submit it.</p>
+  <div class="actions noprint"><button class="btn primary" type="button" id="hprint">Print / Save as PDF</button></div>`;
+  $("hclose").onclick=()=>hdlg.close();$("hprint").onclick=()=>window.print();hdlg.showModal();
+}
+$("hoursBtn").onclick=openHours;
+hdlg.addEventListener("click",e=>{if(e.target===hdlg)hdlg.close()});
+
+function renderImpact(signedIn){
+  $("hoursBtn").hidden=!signedIn;$("impact").hidden=!signedIn;
+  const pend=signedIn?needs.filter(n=>n.ownerId===me.uid&&n.completed&&!n.confirmed):[];
+  $("alerts").innerHTML=(pend.length||unread.size)?`<div class="notice">${ico(IC.check,20)}<div><b>Needs your attention</b>${pend.length?`<div>${pend.length} task${pend.length>1?"s":""} waiting for you to confirm volunteer hours.</div>`:""}${unread.size?`<div>${unread.size} chat${unread.size>1?"s":""} with new messages.</div>`:""}</div></div>`:"";
+  if(!signedIn)return;
+  const done=needs.filter(n=>n.completed),sum=a=>a.reduce((t,n)=>t+(+n.hours||0),0);
+  const m0=new Date();m0.setDate(1);m0.setHours(0,0,0,0);
+  const tiles=[[fmtH(sum(done)),"hours given"],[fmtH(sum(done.filter(n=>n.confirmed))),"hours confirmed"],[done.length,"tasks completed"],[fmtH(sum(done.filter(n=>(n.completedAt||0)>=m0.getTime()))),"hours this month"],[vols.length,"volunteers"],[vols.filter(v=>v.approved).length,"approved students"]];
+  $("tiles").innerHTML=tiles.map(t=>`<div class="tile"><b>${t[0]}</b><span>${t[1]}</span></div>`).join("");
+  const c={};needs.forEach(n=>{c[n.cat]=(c[n.cat]||0)+1});
+  const top=Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,5),mx=top.length?top[0][1]:1;
+  $("bars").innerHTML=top.length?'<div class="hint" style="margin:0">Most requested help</div>'+top.map(([k,v])=>`<div class="bar-row"><span>${esc(k)}</span><i style="width:${Math.max(4,Math.round(v/mx*100))}%"></i><span>${v}</span></div>`).join(""):"";
+}
+$("cReport").onclick=()=>{if(chatOther)openReport("chat",chatId,chatOther.uid)};
+$("cBlock").onclick=()=>{if(chatOther)blockUser(chatOther.uid,chatOther.name)};
+if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+
+/* Address check (OpenStreetMap) and map + distance for the matched volunteer */
+async function geocode(address){
+  try{
+    const r=await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=3&countrycodes=us&q="+encodeURIComponent(address+", Livingston, NJ"));
+    if(!r.ok)return null;
+    const j=await r.json();
+    const hit=j.find(x=>{
+      const a=x.address||{};
+      const town=(a.city||a.town||a.village||a.suburb||a.municipality||"").toLowerCase();
+      return a.state==="New Jersey"&&a.house_number&&a.road&&(town.includes("livingston")||String(a.postcode||"").startsWith("07039"));
+    });
+    return hit?{lat:+hit.lat,lng:+hit.lon}:null;
+  }catch(e){console.error(e);return null}
+}
+const miles=(a,b)=>{const R=3958.8,r=x=>x*Math.PI/180,dLa=r(b.lat-a.lat),dLo=r(b.lng-a.lng);
+  const s=Math.sin(dLa/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(s))};
+const mdlg=$("mdlg");let lmap=null;
+function closeMap(){if(lmap){lmap.remove();lmap=null}if(mdlg.open)mdlg.close()}
+function openMap(id){
+  const g=addrGeo[id],a=addr[id];if(!me)return;
+  const dest=g?g.lat+","+g.lng:encodeURIComponent((a||"")+", Livingston, NJ");
+  $("mbody").innerHTML=`<div class="sheet-head"><div><h2 id="mtitle">Map and distance</h2><p class="sub">${esc(a||"")}</p></div><button class="icon-btn" type="button" id="mclose" aria-label="Close">${ico(IC.x,18)}</button></div>
+  ${g?'<div class="map" id="map"></div>':'<p class="hint">This request has no map pin because its address wasn\'t checked. Directions still work.</p>'}
+  <p class="hint" id="dist">Allow location access to see how far away you are. Your location is not saved or shared.</p>
+  <div class="actions"><a class="btn primary" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&amp;destination=${dest}">Directions in Google Maps</a></div>`;
+  $("mclose").onclick=closeMap;
+  mdlg.showModal();
+  if(g&&window.L){
+    lmap=L.map("map").setView([g.lat,g.lng],15);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap contributors"}).addTo(lmap);
+    L.circleMarker([g.lat,g.lng],{radius:10,color:"#b42318",fillColor:"#b42318",fillOpacity:.9}).addTo(lmap).bindPopup("Request address");
+    setTimeout(()=>lmap&&lmap.invalidateSize(),60);
+  }
+  if(navigator.geolocation){
+    navigator.geolocation.getCurrentPosition(p=>{
+      const you={lat:p.coords.latitude,lng:p.coords.longitude};
+      if(g){$("dist").textContent="About "+(Math.round(miles(you,g)*10)/10)+" miles away in a straight line. The drive is usually a bit longer."}
+      else $("dist").textContent="Your location was found, but there's no map pin for this request.";
+      if(g&&lmap){L.circleMarker([you.lat,you.lng],{radius:8,color:"#1d5fd8",fillColor:"#1d5fd8",fillOpacity:.9}).addTo(lmap).bindPopup("You");lmap.fitBounds([[you.lat,you.lng],[g.lat,g.lng]],{padding:[40,40]})}
+    },()=>{$("dist").textContent="Location is off, so I can't show the distance. Turn on location for this site, or use the directions button."},{timeout:10000});
+  }
+}
+mdlg.addEventListener("click",e=>{if(e.target===mdlg)closeMap()});
+mdlg.addEventListener("close",()=>{if(lmap){lmap.remove();lmap=null}});
+
+/* Volunteer marks a task complete and logs hours */
+function openDone(id){
+  const n=needs.find(x=>x.id===id);if(!n||!me||n.matchedVolId!==me.uid||n.completed)return;
+  form.innerHTML=`<div class="sheet-head"><div><h2 id="dlgTitle">Task complete</h2><p class="sub">${esc(n.title)}</p></div>
+    <button class="icon-btn" type="button" id="close" aria-label="Close">${ico(IC.x,18)}</button></div>
+  <label class="f" for="hrs">How many hours did you spend?</label>
+  <input type="number" id="hrs" min="0.25" max="24" step="0.25" inputmode="decimal" required placeholder="Example: 1.5">
+  <p class="hint">Round to the nearest quarter hour. This counts toward your volunteer hours.</p>
+  <div class="err" id="err" role="alert"></div>
+  <div class="actions"><button class="btn" type="button" id="cancel">Cancel</button><button class="btn primary" type="submit" id="submitBtn">Mark complete</button></div>`;
+  $("cancel").onclick=$("close").onclick=()=>dlg.close();
+  form.onsubmit=async ev=>{
+    ev.preventDefault();
+    const hrs=Math.round(parseFloat($("hrs").value)*4)/4;
+    if(!(hrs>=0.25&&hrs<=24)){$("err").textContent="Enter hours between 0.25 and 24.";return}
+    $("submitBtn").disabled=true;
+    try{await updateDoc(doc(db,"needs",id),{completed:true,hours:hrs,completedAt:Date.now()});dlg.close();toast("Logged "+fmtH(hrs)+" hours. Thank you!")}
+    catch(e){$("submitBtn").disabled=false;fail(e)}
+  };
+  dlg.showModal();$("hrs").focus();
+}
+
+/* Reviews: requester rates, volunteer can report, neighbors vote, admin or requester can remove */
+async function reviewSet(id,status,msg){try{await updateDoc(doc(db,"reviews",id),{status});toast(msg)}catch(e){fail(e)}}
+async function voteReview(id,v){try{await updateDoc(doc(db,"reviews",id),{["votes."+me.uid]:v});toast("Vote saved. Thanks.")}catch(e){fail(e)}}
+function openReview(id){
+  const n=needs.find(x=>x.id===id);if(!n||!me||n.ownerId!==me.uid||!n.completed)return;
+  const old=rev(id),st=old?+old.stars:0;
+  form.innerHTML=`<div class="sheet-head"><div><h2 id="dlgTitle">${old?"Edit your review":"Rate the help you got"}</h2><p class="sub">${esc(n.title)} · ${esc(nameOf(n.matchedVolId,n.matchedVolName))}</p></div>
+    <button class="icon-btn" type="button" id="close" aria-label="Close">${ico(IC.x,18)}</button></div>
+  <label class="f" id="starsL">Your rating</label>
+  <div class="pick" role="radiogroup" aria-labelledby="starsL">${[1,2,3,4,5].map(i=>`<label><input type="radio" name="st" value="${i}"${st===i?" checked":""}><span>${i} ${i===1?"star":"stars"}</span></label>`).join("")}</div>
+  <label class="f" for="rt">Comment (optional)</label>
+  <input type="text" id="rt" maxlength="300" value="${old?esc(old.text||""):""}" placeholder="What went well? Keep it fair and kind.">
+  <p class="hint">Be honest and specific. The volunteer can report a review they think is unfair.</p>
+  <div class="err" id="err" role="alert"></div>
+  <div class="actions"><button class="btn" type="button" id="cancel">Cancel</button><button class="btn primary" type="submit" id="submitBtn">Save review</button></div>`;
+  $("cancel").onclick=$("close").onclick=()=>dlg.close();
+  form.onsubmit=async ev=>{
+    ev.preventDefault();
+    const c=form.querySelector("input[name=st]:checked");
+    if(!c){$("err").textContent="Pick a star rating.";return}
+    const sv=+c.value,text=$("rt").value.trim().slice(0,300);
+    $("submitBtn").disabled=true;
+    try{
+      if(old)await updateDoc(doc(db,"reviews",id),{stars:sv,text,status:"live",disputeReason:deleteField(),disputedAt:deleteField(),votes:deleteField()});
+      else await setDoc(doc(db,"reviews",id),{needId:id,ownerId:me.uid,ownerName:me.displayName||"",volId:n.matchedVolId,stars:sv,text,created:Date.now(),status:"live"});
+      dlg.close();toast("Review saved. Thank you!");
+    }catch(e){$("submitBtn").disabled=false;fail(e)}
+  };
+  dlg.showModal();
+}
+function openDispute(id){
+  const r=rev(id);if(!r||!me||r.volId!==me.uid||r.status!=="live")return;
+  form.innerHTML=`<div class="sheet-head"><div><h2 id="dlgTitle">Report this review</h2><p class="sub">Think it's unfair? The requester can fix or remove it, neighbors can vote, and the site admin can remove it.</p></div>
+    <button class="icon-btn" type="button" id="close" aria-label="Close">${ico(IC.x,18)}</button></div>
+  <label class="f" for="rr">What's wrong with it?</label>
+  <select id="rr"><option>Rated too low for the work done</option><option>Rated too high for the work done</option><option>Comment isn't about the job</option><option>Other</option></select>
+  <label class="f" for="rd">Details (optional)</label>
+  <input type="text" id="rd" maxlength="200" placeholder="What happened?">
+  <div class="err" id="err" role="alert"></div>
+  <div class="actions"><button class="btn" type="button" id="cancel">Cancel</button><button class="btn primary" type="submit" id="submitBtn">Send report</button></div>`;
+  $("cancel").onclick=$("close").onclick=()=>dlg.close();
+  form.onsubmit=async ev=>{
+    ev.preventDefault();$("submitBtn").disabled=true;
+    const d=$("rd").value.trim(),reason=($("rr").value+(d?": "+d:"")).slice(0,300);
+    try{await updateDoc(doc(db,"reviews",id),{status:"disputed",disputeReason:reason,disputedAt:Date.now()});dlg.close();toast("Review reported.")}
+    catch(e){$("submitBtn").disabled=false;fail(e)}
+  };
+  dlg.showModal();
+}
+async function sendMsg(text,img){
+  const n=needs.find(x=>x.id===chatId);if(!n)return;
+  const d={uid:me.uid,name:me.displayName||"Neighbor",text:text.slice(0,500),vid:n.matchedVolId||"",created:Date.now()};
+  if(img)d.img=img;
+  await addDoc(collection(db,"needs",chatId,"messages"),d);
+}
+/* Chat: only the requester and their matched volunteer */
+const cdlg=$("cdlg");
+function stopChat(){if(chatUnsub){chatUnsub();chatUnsub=null}}
+function openChat(id){
+  const n=needs.find(x=>x.id===id);if(!n||!me)return;
+  stopChat();chatId=id;unread.delete(id);
+  const other=me.uid===n.ownerId?nameOf(n.matchedVolId,n.matchedVolName):nameOf(n.ownerId,n.ownerName);
+  chatOther={uid:me.uid===n.ownerId?n.matchedVolId:n.ownerId,name:other};$("snd").checked=soundOn();
+  $("ctitle").textContent="Chat with "+other;$("csub").textContent=n.title+" · "+n.when;$("cmsgs").innerHTML="";
+  const box=$("cmsgs");
+  box.innerHTML='<p class="hint" id="cempty">No messages yet. Say hi.</p>';
+  chatUnsub=onSnapshot(query(collection(db,"needs",id,"messages"),orderBy("created")),s=>{
+    s.docChanges().forEach(ch=>{
+      if(ch.type!=="added")return;
+      const m=ch.doc.data();if(blocked[m.uid])return;const cur=needs.find(x=>x.id===id);if(m.vid&&cur&&m.vid!==cur.matchedVolId)return;const e=$("cempty");if(e)e.remove();
+      const div=document.createElement("div");
+      div.className="msg"+(m.uid===me.uid?" me":"");
+      const ok=/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(m.img||"");
+      div.innerHTML=`<small>${esc(m.uid===me.uid?"You":m.name)}</small>${esc(m.text)}${ok?`<button class="imgbtn" type="button" aria-label="Enlarge or shrink photo"><img src="${m.img}" alt="Photo sent by ${esc(m.uid===me.uid?"you":m.name)}"></button>`:""}`;
+      box.appendChild(div);
+    });
+    box.scrollTop=box.scrollHeight;
+  },e=>{console.error(e);toast("Chat couldn't load. Publish the new database rules.")});
+  cdlg.showModal();$("cin").focus();
+}
+$("cform").onsubmit=async ev=>{
+  ev.preventDefault();const t=$("cin").value.trim();if(!t||!chatId)return;$("cin").value="";
+  try{await sendMsg(t)}catch(e){fail(e)}
+  $("cin").focus();
+};
+$("cclose").onclick=()=>cdlg.close();
+$("cmsgs").addEventListener("click",e=>{const b=e.target.closest(".imgbtn");if(b)b.classList.toggle("on")});
+$("cphoto").onclick=()=>$("cfile").click();
+$("cfile").onchange=async e=>{
+  const f=e.target.files[0];e.target.value="";if(!f||!chatId)return;
+  if(!/^image\//.test(f.type)){toast("Pick an image file.");return}
+  try{
+    const img=await new Promise((ok,no)=>{const i=new Image(),u=URL.createObjectURL(f);i.onload=()=>{URL.revokeObjectURL(u);ok(i)};i.onerror=no;i.src=u});
+    const k=Math.min(1,800/Math.max(img.width,img.height)),c=document.createElement("canvas");
+    c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+    c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+    const url=c.toDataURL("image/jpeg",.7);
+    if(url.length>400000){toast("That photo is too big. Try another.");return}
+    await sendMsg("",url);toast("Photo sent");
+  }catch(err){console.error(err);toast("Couldn't send that photo.")}
+};
+cdlg.addEventListener("close",()=>{stopChat();chatId=null});
+cdlg.addEventListener("click",e=>{if(e.target===cdlg)cdlg.close()});
+$("appOnly").onchange=e=>{appOnly=e.target.checked;render()};
+
+$("hideDone").onchange=e=>{hideDone=e.target.checked;render()};
+const bigOn=()=>{try{return localStorage.getItem("big")==="1"}catch{return false}};
+function syncBig(){document.documentElement.classList.toggle("big",bigOn());$("textBtn").setAttribute("aria-pressed",bigOn())}
+$("textBtn").onclick=()=>{try{localStorage.setItem("big",bigOn()?"0":"1")}catch{}syncBig()};
+syncBig();
+$("tabR").parentElement.addEventListener("keydown",e=>{
+  if(!["ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;
+  e.preventDefault();tab=(e.key==="ArrowLeft"||e.key==="Home")?"needs":"vols";render();$(tab==="needs"?"tabR":"tabV").focus();
+});
+syncTheme();render();
+</script>
+</body>
+</html>
