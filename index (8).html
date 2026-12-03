@@ -199,11 +199,19 @@ footer b{display:block;color:var(--ink);margin-bottom:2px}
 .map{height:300px;border-radius:14px;margin-top:12px;position:relative;z-index:0}
 a.btn{text-decoration:none}
 .btn.sm[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.skip{position:absolute;left:-999px;top:0;z-index:50;background:var(--accent);color:var(--accent-ink);padding:10px 16px;border-radius:0 0 12px 0;font-weight:700}
+.skip:focus{left:0}
+#list:focus{outline:none}
+html.big{font-size:125%}
+.imgbtn{border:0;padding:0;background:none;cursor:zoom-in;display:block;margin-top:6px}
+.imgbtn img{max-width:100%;max-height:200px;border-radius:10px;display:block}
+.imgbtn.on img{max-height:none}
 [hidden]{display:none!important}
 </style>
 
 </head>
 <body>
+<a class="skip" href="#list">Skip to the board</a>
 <header class="bar">
   <div class="wrap">
     <div class="logo"><svg class="mark" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#14213d"/><path d="M8 18.5 18 9.5l10 9V27.5H8z" fill="none" stroke="#f0a920" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="15.2" cy="21.2" r="3.4" fill="#7aa9ff"/><circle cx="20.8" cy="21.2" r="3.4" fill="#45d1a8" stroke="#14213d" stroke-width="1.2"/></svg>Livingston Helpers</div>
@@ -211,6 +219,7 @@ a.btn{text-decoration:none}
       <span class="place" id="place"></span>
       <span class="place" id="who" hidden></span>
       <button class="btn sm" id="hoursBtn" type="button" hidden>My hours</button>
+      <button class="btn sm" id="textBtn" type="button" aria-pressed="false">Larger text</button>
       <button class="btn sm" id="safeBtn" type="button">Safety</button>
       <button class="btn sm" id="authBtn" type="button">Sign in with Google</button>
       <button class="icon-btn" id="theme" type="button" aria-label="Switch theme"></button>
@@ -269,7 +278,8 @@ a.btn{text-decoration:none}
     <div class="chips" id="chips" role="group" aria-label="Filter by category"></div>
     <label class="urgent" for="appOnly"><input type="checkbox" id="appOnly"> Approved only <span class="hint" style="margin:0">(verified lps-students.org accounts)</span></label>
     <p class="count" id="count" role="status" aria-live="polite"></p>
-    <div class="grid" id="list" role="tabpanel"></div>
+    <label class="urgent" for="hideDone"><input type="checkbox" id="hideDone" checked> Hide finished requests</label>
+    <div class="grid" id="list" role="tabpanel" tabindex="-1"></div>
   </section>
 
   <footer>
@@ -290,7 +300,8 @@ a.btn{text-decoration:none}
   <div class="sheet-head"><div><h2 id="ctitle">Chat</h2><p class="sub" id="csub"></p></div><button class="icon-btn" type="button" id="cclose" aria-label="Close">×</button></div>
   <div class="msgs" id="cmsgs" aria-live="polite"></div>
   <div class="chatbar"><label class="hint" style="margin:0"><input type="checkbox" id="snd" checked> Sound</label><span style="flex:1"></span><button class="btn sm" type="button" id="cReport">Report</button><button class="btn sm danger" type="button" id="cBlock">Block</button></div>
-  <form id="cform" class="chatform"><input type="text" id="cin" maxlength="500" placeholder="Write a message" autocomplete="off" aria-label="Message"><button class="btn primary" type="submit">Send</button></form>
+  <form id="cform" class="chatform"><input type="file" id="cfile" accept="image/*" hidden><button class="btn" type="button" id="cphoto" aria-label="Attach a photo">Photo</button><input type="text" id="cin" maxlength="500" placeholder="Write a message" autocomplete="off" aria-label="Message"><button class="btn primary" type="submit">Send</button></form>
+  <p class="hint">Photos are only seen by you and your match. Don't send photos with personal info.</p>
 </div></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -333,7 +344,7 @@ let me=null,authReady=false,needs=[],vols=[],reviews=[],unsubs=[],pending=null;
 const addr={};
 const addrGeo={};
 const loaded={needs:false,vols:false};
-let tab="needs",cat="",q="",statusMsg="",appOnly=false,chatId=null,chatUnsub=null;
+let hideDone=true,tab="needs",cat="",q="",statusMsg="",appOnly=false,chatId=null,chatUnsub=null;
 let myPos=null,nearOn=false;
 /* Distance helpers. Posts store only a rough location (rounded to about a mile), never the exact address. */
 const roundGeo=g=>({lat:Math.round(g.lat*100)/100,lng:Math.round(g.lng*100)/100});
@@ -435,7 +446,7 @@ function render(){
   renderImpact(signedIn);
   $("nR").textContent=signedIn?needs.length:0;$("nV").textContent=signedIn?vols.length:0;
   $("nearBtn").setAttribute("aria-pressed",nearOn&&!!myPos);
-  $("tabR").setAttribute("aria-selected",tab==="needs");$("tabV").setAttribute("aria-selected",tab==="vols");
+  $("tabR").setAttribute("aria-selected",tab==="needs");$("tabV").setAttribute("aria-selected",tab==="vols");$("tabR").tabIndex=tab==="needs"?0:-1;$("tabV").tabIndex=tab==="vols"?0:-1;
   $("chips").innerHTML=['<button class="chip" type="button" data-cat="" aria-pressed="'+(cat==="")+'">All</button>']
     .concat(CATS.map(c=>`<button class="chip" type="button" data-cat="${esc(c)}" aria-pressed="${cat===c}">${esc(c)}</button>`)).join("");
 
@@ -454,7 +465,7 @@ function render(){
   }
   let items,html;
   if(tab==="needs"){
-    items=sortNeeds(needs.filter(n=>(!cat||n.cat===cat)&&!blocked[n.ownerId]&&(!appOnly||n.approved)&&matchesQuery(n.title+" "+(n.ownerName||"")+" "+n.cat)));
+    items=sortNeeds(needs.filter(n=>(!cat||n.cat===cat)&&!blocked[n.ownerId]&&(!appOnly||n.approved)&&!(hideDone&&n.completed&&n.confirmed&&!(me&&(n.ownerId===me.uid||n.matchedVolId===me.uid)&&!myReview(n.id)))&&matchesQuery(n.title+" "+(n.ownerName||"")+" "+n.cat)));
     html=items.map(needCard).join("");
     $("count").textContent=items.length+(items.length===1?" request":" requests")+(cat?" in "+cat:"");
   }else{
@@ -822,7 +833,7 @@ const sdlg=$("sdlg");
 function openSafety(){
   const b=Object.entries(blocked);
   $("sbody").innerHTML=`<div class="sheet-head"><h2 id="stitle">Staying safe</h2><button class="icon-btn" type="button" id="sclose" aria-label="Close">${ico(IC.x,18)}</button></div>
-  <ul class="tips"><li>Meet at the door or in a public place, with another adult home when possible.</li><li>Tell a parent or friend where you're going and when.</li><li>Volunteers never need money, passwords or bank details. Don't share them.</li><li>Use the in-app chat. Keep phone numbers and other contact details private until you trust the person.</li><li>Volunteers under 18 need a parent or guardian's OK.</li><li>If plans change, cancel the job in the app so the other person isn't left waiting.</li><li>Use Report or Block if anything feels wrong. In an emergency, call 911.</li></ul>
+  <ul class="tips"><li>Meet at the door or in a public place, with another adult home when possible.</li><li>Tell a parent or friend where you're going and when.</li><li>Volunteers never need money, passwords or bank details. Don't share them.</li><li>Use the in-app chat. Keep phone numbers and other contact details private until you trust the person.</li><li>Volunteers under 18 need a parent or guardian's OK.</li><li>Only send photos related to the task. Never send ID, bank or other personal documents.</li><li>If plans change, cancel the job in the app so the other person isn't left waiting.</li><li>Use Report or Block if anything feels wrong. In an emergency, call 911.</li></ul>
   <h3 style="font-size:1.05rem;margin-top:8px">Blocked people</h3>
   ${me?(b.length?b.map(([u,n])=>`<div class="row2"><span>${esc(n)}</span><button class="btn sm" type="button" data-unblock="${esc(u)}">Unblock</button></div>`).join(""):'<p class="hint">You haven\'t blocked anyone.</p>'):'<p class="hint">Sign in to block people.</p>'}`;
   $("sclose").onclick=()=>sdlg.close();sdlg.showModal();
@@ -946,25 +957,61 @@ function openChat(id){
   chatUnsub=onSnapshot(query(collection(db,"needs",id,"messages"),orderBy("created")),s=>{
     s.docChanges().forEach(ch=>{
       if(ch.type!=="added")return;
-      const m=ch.doc.data();if(blocked[m.uid])return;const e=$("cempty");if(e)e.remove();
+      const m=ch.doc.data();if(blocked[m.uid])return;const cur=needs.find(x=>x.id===id);if(m.vid&&cur&&m.vid!==cur.matchedVolId)return;const e=$("cempty");if(e)e.remove();
+      const ok=/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(m.img||"");
       const div=document.createElement("div");
       div.className="msg"+(m.uid===me.uid?" me":"");
-      div.innerHTML=`<small>${esc(m.uid===me.uid?"You":m.name)}</small>${esc(m.text)}`;
+      div.innerHTML=`<small>${esc(m.uid===me.uid?"You":m.name)}</small>${esc(m.text)}${ok?`<button class="imgbtn" type="button" aria-label="Enlarge or shrink photo"><img src="${m.img}" alt="Photo sent by ${esc(m.uid===me.uid?"you":m.name)}"></button>`:""}`;
       box.appendChild(div);
     });
     box.scrollTop=box.scrollHeight;
   },e=>{console.error(e);toast("Chat couldn't load. Publish the new database rules.")});
   cdlg.showModal();$("cin").focus();
 }
+async function sendMsg(text,img){
+  const n=needs.find(x=>x.id===chatId);if(!n)return;
+  const d={uid:me.uid,name:me.displayName||"Neighbor",text:text.slice(0,500),vid:n.matchedVolId||"",created:Date.now()};
+  if(img)d.img=img;
+  await addDoc(collection(db,"needs",chatId,"messages"),d);
+}
 $("cform").onsubmit=async ev=>{
   ev.preventDefault();const t=$("cin").value.trim();if(!t||!chatId)return;$("cin").value="";
-  try{await addDoc(collection(db,"needs",chatId,"messages"),{uid:me.uid,name:me.displayName||"Neighbor",text:t.slice(0,500),created:Date.now()})}catch(e){fail(e)}
+  try{await sendMsg(t)}catch(e){fail(e)}
   $("cin").focus();
 };
 $("cclose").onclick=()=>cdlg.close();
 cdlg.addEventListener("close",()=>{stopChat();chatId=null});
 cdlg.addEventListener("click",e=>{if(e.target===cdlg)cdlg.close()});
 $("appOnly").onchange=e=>{appOnly=e.target.checked;render()};
+
+$("cmsgs").addEventListener("click",e=>{const b=e.target.closest(".imgbtn");if(b)b.classList.toggle("on")});
+$("cphoto").onclick=()=>$("cfile").click();
+$("cfile").onchange=async e=>{
+  const f=e.target.files[0];e.target.value="";if(!f||!chatId)return;
+  if(!/^image\//.test(f.type)){toast("Pick an image file.");return}
+  try{
+    const img=await new Promise((ok,no)=>{const i=new Image(),u=URL.createObjectURL(f);i.onload=()=>{URL.revokeObjectURL(u);ok(i)};i.onerror=no;i.src=u});
+    const k=Math.min(1,800/Math.max(img.width,img.height)),c=document.createElement("canvas");
+    c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+    c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+    const url=c.toDataURL("image/jpeg",.7);
+    if(url.length>400000){toast("That photo is too big. Try another.");return}
+    await sendMsg("",url);toast("Photo sent");
+  }catch(err){console.error(err);toast("Couldn't send that photo.")}
+};
+cdlg.addEventListener("close",()=>{stopChat();chatId=null});
+cdlg.addEventListener("click",e=>{if(e.target===cdlg)cdlg.close()});
+$("appOnly").onchange=e=>{appOnly=e.target.checked;render()};
+
+$("hideDone").onchange=e=>{hideDone=e.target.checked;render()};
+const bigOn=()=>{try{return localStorage.getItem("big")==="1"}catch{return false}};
+function syncBig(){document.documentElement.classList.toggle("big",bigOn());$("textBtn").setAttribute("aria-pressed",bigOn())}
+$("textBtn").onclick=()=>{try{localStorage.setItem("big",bigOn()?"0":"1")}catch{}syncBig()};
+syncBig();
+$("tabR").parentElement.addEventListener("keydown",e=>{
+  if(!["ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;
+  e.preventDefault();tab=(e.key==="ArrowLeft"||e.key==="Home")?"needs":"vols";render();$(tab==="needs"?"tabR":"tabV").focus();
+});
 
 syncTheme();render();
 </script>
