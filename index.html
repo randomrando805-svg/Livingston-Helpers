@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Livingston Helpers</title>
-<meta name="theme-color" content="#14213d">
+<meta name="theme-color" content="#1b6b43">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2036%2036%22%3E%3Cdefs%3E%3CclipPath%20id%3D%22c%22%3E%3Crect%20width%3D%2236%22%20height%3D%2236%22%20rx%3D%229%22/%3E%3C/clipPath%3E%3C/defs%3E%3Cg%20clip-path%3D%22url%28%23c%29%22%3E%3Crect%20width%3D%2236%22%20height%3D%2236%22%20fill%3D%22%231d5236%22/%3E%3Cg%20transform%3D%22translate%2818%2018%29%20scale%28.92%29%20translate%28-18%20-18%29%22%3E%3Crect%20x%3D%2217.2%22%20y%3D%224.6%22%20width%3D%221.6%22%20height%3D%223.6%22%20rx%3D%22.6%22%20fill%3D%22%23eaf3ea%22/%3E%3Cpath%20d%3D%22M12.6%2013.6Q18%207.8%2023.4%2013.6Z%22%20fill%3D%22%23eaf3ea%22/%3E%3Crect%20x%3D%2211.4%22%20y%3D%2213.8%22%20width%3D%2213.2%22%20height%3D%222.1%22%20rx%3D%22.7%22%20fill%3D%22%23eaf3ea%22/%3E%3Crect%20x%3D%2213%22%20y%3D%2216.2%22%20width%3D%2210%22%20height%3D%2210.2%22%20fill%3D%22%23eaf3ea%22/%3E%3Cpath%20d%3D%22M16%2026.4V21.6a2%202%200%200%201%204%200V26.4Z%22%20fill%3D%22%231d5236%22/%3E%3Crect%20x%3D%2211.2%22%20y%3D%2226.4%22%20width%3D%2213.6%22%20height%3D%221.9%22%20rx%3D%22.6%22%20fill%3D%22%23eaf3ea%22/%3E%3Cpath%20d%3D%22M5.5%2031.4Q18%2026%2030.5%2031.4%22%20fill%3D%22none%22%20stroke%3D%22%238fd1a5%22%20stroke-width%3D%221.5%22%20stroke-linecap%3D%22round%22/%3E%3C/g%3E%3C/g%3E%3C/svg%3E">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
@@ -12,21 +12,20 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Figtree:wght@400;500;600;700&display=swap">
 <style>
 :root{
-  --bg:#f3f6fb;--surface:#ffffff;--surface-2:#eaf0f9;--ink:#14213d;--muted:#566178;--line:#d9e1ee;
-  --accent:#f0a920;--accent-ink:#14213d;--accent-soft:#fdf0cf;
-  --help:#1f6b45;--help-soft:#e1f0e6;--vol:#5a7d12;--vol-soft:#eaf2d3;--danger:#b42318;--star:#c98500;
-  --logo-bg:#14213d;--logo-hill:#f0a920;--logo-a:#6fd39a;--logo-b:#45d1a8;
+  --bg:#ffffff;--surface:#ffffff;--surface-2:#eaf5ee;--ink:#14452a;--muted:#4a7a5f;--line:#cde3d4;
+  --accent:#1b6b43;--accent-ink:#ffffff;--accent-soft:#e1f0e6;
+  --help:#1b6b43;--help-soft:#e1f0e6;--vol:#2f8a55;--vol-soft:#e3f3e8;--danger:#b42318;--star:#1b6b43;
   --font-display:'Bricolage Grotesque',Figtree,system-ui,sans-serif;
   --font-body:Figtree,system-ui,sans-serif;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#0d1526;--surface:#15213a;--surface-2:#1b2a49;--ink:#eaf0fb;--muted:#9fadc7;--line:#26365a;
-  --accent:#f4b73d;--accent-ink:#14213d;--accent-soft:#3a3014;
-  --help:#6fd39a;--help-soft:#1b3b2b;--vol:#b4dc6a;--vol-soft:#2a3814;--danger:#ff8a7a;--star:#f4b73d;color-scheme:dark}}
+  --bg:#0f3a24;--surface:#155033;--surface-2:#1b6040;--ink:#ffffff;--muted:#bfe3cc;--line:#2d7050;
+  --accent:#ffffff;--accent-ink:#0f3a24;--accent-soft:#1f6a45;
+  --help:#bdf0d0;--help-soft:#1f6a45;--vol:#d9f5e3;--vol-soft:#26734d;--danger:#ffb4a8;--star:#d9f5e3;color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#0d1526;--surface:#15213a;--surface-2:#1b2a49;--ink:#eaf0fb;--muted:#9fadc7;--line:#26365a;
-  --accent:#f4b73d;--accent-ink:#14213d;--accent-soft:#3a3014;
-  --help:#6fd39a;--help-soft:#1b3b2b;--vol:#b4dc6a;--vol-soft:#2a3814;--danger:#ff8a7a;--star:#f4b73d;color-scheme:dark}
+  --bg:#0f3a24;--surface:#155033;--surface-2:#1b6040;--ink:#ffffff;--muted:#bfe3cc;--line:#2d7050;
+  --accent:#ffffff;--accent-ink:#0f3a24;--accent-soft:#1f6a45;
+  --help:#bdf0d0;--help-soft:#1f6a45;--vol:#d9f5e3;--vol-soft:#26734d;--danger:#ffb4a8;--star:#d9f5e3;color-scheme:dark}
 
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.55 var(--font-body);-webkit-font-smoothing:antialiased}
@@ -40,7 +39,7 @@ p{margin:0}
 .bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
 .bar .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:12px}
 .logo{display:flex;align-items:center;gap:10px;font:800 1.25rem var(--font-display);letter-spacing:-.01em}
-.mark{width:40px;height:40px;flex:none;display:block}
+.mark{width:40px;height:40px;flex:none;display:block;border-radius:10px;box-shadow:0 0 0 1px var(--line)}
 .mark i{position:absolute;top:0;width:18px;height:18px;border-radius:50%}
 .mark i:first-child{left:0;background:var(--help)}
 .mark i:last-child{right:0;background:var(--vol);box-shadow:0 0 0 2px var(--bg)}
@@ -203,11 +202,6 @@ footer b{display:block;color:var(--ink);margin-bottom:2px}
 .map{height:300px;border-radius:14px;margin-top:12px;position:relative;z-index:0}
 a.btn{text-decoration:none}
 .btn.sm[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
-/* ---- Green accent ---- */
-html[data-accent="green"]{--accent:#1b6b43;--accent-ink:#ffffff;--accent-soft:#dcefe3;--logo-bg:#14532d;--logo-hill:#3fae72;--logo-a:#f2d16b;--logo-b:#ffffff}
-@media (prefers-color-scheme:dark){html[data-accent="green"]:not([data-theme="light"]){--accent:#4cc38a;--accent-ink:#0b2a1a;--accent-soft:#17392a}}
-html[data-theme="dark"][data-accent="green"]{--accent:#4cc38a;--accent-ink:#0b2a1a;--accent-soft:#17392a}
-.dotc{width:12px;height:12px;border-radius:50%;background:var(--accent);display:inline-block;flex:none}
 /* ---- Device view modes (Auto follows the screen; the others force a layout) ---- */
 html[data-layout="phone"] .wrap{max-width:430px}
 html[data-layout="phone"] .hero{grid-template-columns:minmax(0,1fr);gap:24px;padding-block:28px 20px}
@@ -268,7 +262,6 @@ html[data-layout="phone"] .bar-row{grid-template-columns:minmax(80px,110px) 1fr 
         <span class="place" id="place"></span>
         <span class="place" id="who" hidden></span>
         <button class="btn sm" id="hoursBtn" type="button" hidden>My hours</button>
-        <button class="btn sm view-btn" id="accentBtn" type="button" aria-label="Switch accent color"></button>
         <button class="btn sm view-btn" id="viewBtn" type="button" aria-label="Change layout view"></button>
         <button class="btn sm" id="adminBtn" type="button" hidden>Admin</button>
         <button class="btn sm" id="safeBtn" type="button">Safety</button>
@@ -1114,21 +1107,6 @@ $("viewBtn").onclick=()=>{
 };
 applyView();
 
-/* ---- Accent color: Gold or Green ---- */
-let accent="gold";
-try{if(localStorage.getItem("accent")==="green")accent="green"}catch{}
-function applyAccent(){
-  if(accent==="green")document.documentElement.dataset.accent="green";else delete document.documentElement.dataset.accent;
-  $("accentBtn").innerHTML='<span class="dotc"></span>'+(accent==="green"?"Green":"Gold");
-  $("accentBtn").title="Accent: "+(accent==="green"?"Green":"Gold")+". Click to switch.";
-  const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=accent==="green"?"#14532d":"#14213d";
-}
-$("accentBtn").onclick=()=>{
-  accent=accent==="green"?"gold":"green";
-  try{localStorage.setItem("accent",accent)}catch{}
-  applyAccent();toast("Accent: "+(accent==="green"?"Green":"Gold"));
-};
-applyAccent();
 
 syncTheme();render();
 </script>
