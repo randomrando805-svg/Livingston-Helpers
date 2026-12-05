@@ -1254,8 +1254,8 @@ cdlg.addEventListener("click",e=>{if(e.target===cdlg)cdlg.close()});
 $("appOnly").onchange=e=>{appOnly=e.target.checked;render()};
 
 /* ---- Admin panel (the real protection is in the Firestore rules; this only shows the screen) ---- */
-const ADMIN_EMAIL="thecoder727@gmail.com";
-const isAdmin=u=>!!(u&&u.emailVerified&&String(u.email||"").toLowerCase()===ADMIN_EMAIL);
+const ADMIN_EMAILS=["thecoder727@gmail.com","kiaankala13@gmail.com"];
+const isAdmin=u=>!!(u&&u.emailVerified&&ADMIN_EMAILS.includes(String(u.email||"").toLowerCase()));
 let adminTab="flags",reports=[],ipRows=[];
 function suspicious(){
   const out=[],done=needs.filter(n=>n.completed&&n.matchedVolId);
