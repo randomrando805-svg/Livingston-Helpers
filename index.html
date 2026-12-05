@@ -14,19 +14,19 @@
 :root{
   --bg:#f3f6fb;--surface:#ffffff;--surface-2:#eaf0f9;--ink:#14213d;--muted:#566178;--line:#d9e1ee;
   --accent:#f0a920;--accent-ink:#14213d;--accent-soft:#fdf0cf;
-  --help:#1d5fd8;--help-soft:#e4edfc;--vol:#0b7a5e;--vol-soft:#dcf2ea;--danger:#b42318;--star:#c98500;
-  --logo-bg:#14213d;--logo-hill:#f0a920;--logo-a:#7aa9ff;--logo-b:#45d1a8;
+  --help:#1f6b45;--help-soft:#e1f0e6;--vol:#5a7d12;--vol-soft:#eaf2d3;--danger:#b42318;--star:#c98500;
+  --logo-bg:#14213d;--logo-hill:#f0a920;--logo-a:#6fd39a;--logo-b:#45d1a8;
   --font-display:'Bricolage Grotesque',Figtree,system-ui,sans-serif;
   --font-body:Figtree,system-ui,sans-serif;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#0d1526;--surface:#15213a;--surface-2:#1b2a49;--ink:#eaf0fb;--muted:#9fadc7;--line:#26365a;
   --accent:#f4b73d;--accent-ink:#14213d;--accent-soft:#3a3014;
-  --help:#7aa9ff;--help-soft:#1c2f57;--vol:#45d1a8;--vol-soft:#143a38;--danger:#ff8a7a;--star:#f4b73d;color-scheme:dark}}
+  --help:#6fd39a;--help-soft:#1b3b2b;--vol:#b4dc6a;--vol-soft:#2a3814;--danger:#ff8a7a;--star:#f4b73d;color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0d1526;--surface:#15213a;--surface-2:#1b2a49;--ink:#eaf0fb;--muted:#9fadc7;--line:#26365a;
   --accent:#f4b73d;--accent-ink:#14213d;--accent-soft:#3a3014;
-  --help:#7aa9ff;--help-soft:#1c2f57;--vol:#45d1a8;--vol-soft:#143a38;--danger:#ff8a7a;--star:#f4b73d;color-scheme:dark}
+  --help:#6fd39a;--help-soft:#1b3b2b;--vol:#b4dc6a;--vol-soft:#2a3814;--danger:#ff8a7a;--star:#f4b73d;color-scheme:dark}
 
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.55 var(--font-body);-webkit-font-smoothing:antialiased}
@@ -977,7 +977,7 @@ function openMap(id){
       const you={lat:p.coords.latitude,lng:p.coords.longitude};
       if(g){$("dist").textContent="About "+(Math.round(miles(you,g)*10)/10)+" miles away in a straight line. The drive is usually a bit longer."}
       else $("dist").textContent="Your location was found, but there's no map pin for this request.";
-      if(g&&lmap){L.circleMarker([you.lat,you.lng],{radius:8,color:"#1d5fd8",fillColor:"#1d5fd8",fillOpacity:.9}).addTo(lmap).bindPopup("You");lmap.fitBounds([[you.lat,you.lng],[g.lat,g.lng]],{padding:[40,40]})}
+      if(g&&lmap){L.circleMarker([you.lat,you.lng],{radius:8,color:"#1f6b45",fillColor:"#1f6b45",fillOpacity:.9}).addTo(lmap).bindPopup("You");lmap.fitBounds([[you.lat,you.lng],[g.lat,g.lng]],{padding:[40,40]})}
     },()=>{$("dist").textContent="Location is off, so I can't show the distance. Turn on location for this site, or use the directions button."},{timeout:10000});
   }
 }
