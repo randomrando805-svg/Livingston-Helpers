@@ -249,6 +249,15 @@ html[data-layout="phone"] .card .row .btn{flex:1 1 auto}
 html[data-layout="phone"] .btn.sm{min-height:42px}
 html[data-layout="phone"] .tiles{grid-template-columns:1fr 1fr}
 html[data-layout="phone"] .bar-row{grid-template-columns:minmax(80px,110px) 1fr 30px}
+input[type=email],input[type=password]{font:inherit;color:var(--ink);background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;width:100%;min-height:44px}
+input.code{font-size:1.8rem;letter-spacing:.5em;text-align:center;font-variant-numeric:tabular-nums;padding-left:.5em}
+.gbtn{width:100%;gap:10px}
+.gbtn svg{flex:none}
+.or{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:.9rem;margin:16px 0 0}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.linkrow{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px}
+.lnk{background:none;border:0;padding:6px 0;font:600 .92rem var(--font-body);color:var(--help);text-decoration:underline;cursor:pointer;min-height:36px}
+.lnk:disabled{color:var(--muted);text-decoration:none;cursor:default}
 [hidden]{display:none!important}
 </style>
 
@@ -265,7 +274,7 @@ html[data-layout="phone"] .bar-row{grid-template-columns:minmax(80px,110px) 1fr 
         <button class="btn sm" id="adminBtn" type="button" hidden>Admin</button>
         <button class="btn sm" id="safeBtn" type="button">Safety</button>
       </div>
-      <button class="btn sm" id="authBtn" type="button">Sign in with Google</button>
+      <button class="btn sm" id="authBtn" type="button">Sign in</button>
       <button class="icon-btn" id="theme" type="button" aria-label="Switch theme"></button>
     </div>
   </div>
@@ -284,7 +293,7 @@ html[data-layout="phone"] .bar-row{grid-template-columns:minmax(80px,110px) 1fr 
         <div><b id="sOpen">0</b>open requests</div>
         <div><b id="sVol">0</b>volunteers</div>
         <div><b id="sMatch">0</b>matches made</div>
-        <div><b id="sHrs">0</b>volunteer hours</div>
+        <div><b id="sHrs">0</b>total volunteer hours</div>
       </div>
     </div>
     <aside class="how" aria-label="How it works">
@@ -327,13 +336,14 @@ html[data-layout="phone"] .bar-row{grid-template-columns:minmax(80px,110px) 1fr 
 
   <footer>
     <ul>
-      <li><div><b>Sign-in required</b>Only signed-in people can see the board. Your Google name is shown on your posts. Your email is never shown.</div></li>
+      <li><div><b>Sign-in required</b>Only signed-in people with a verified email can see the board. Your name is shown on your posts. Your email is never shown.</div></li>
       <li><div><b>Livingston, NJ only</b>Livingston Helpers serves Livingston, NJ only. Street addresses are visible only to you and the volunteer you connect with.</div></li>
       <li><div><b>Keep it general</b>Never post health records or other sensitive details. Keep reviews honest and kind.</div></li>
     </ul>
   </footer>
 </main>
 
+<dialog id="audlg" aria-labelledby="autitle"><form id="auform" class="sheet" novalidate></form></dialog>
 <dialog id="dlg" aria-labelledby="dlgTitle"><form id="form" class="sheet"></form></dialog>
 <dialog id="mdlg" aria-labelledby="mtitle"><div class="sheet" id="mbody"></div></dialog>
 <dialog id="adlg" aria-labelledby="atitle"><div class="sheet" id="abody"></div></dialog>
@@ -351,9 +361,9 @@ html[data-layout="phone"] .bar-row{grid-template-columns:minmax(80px,110px) 1fr 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js" defer></script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut,createUserWithEmailAndPassword,signInWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,updateProfile} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {getFunctions,httpsCallable} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js";
-import {initializeFirestore,collection,doc,onSnapshot,query,orderBy,limit,writeBatch,setDoc,updateDoc,deleteDoc,getDoc,addDoc,deleteField} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import {initializeFirestore,collection,doc,onSnapshot,query,orderBy,limit,writeBatch,setDoc,updateDoc,deleteDoc,getDoc,addDoc,deleteField,getAggregateFromServer,sum,count,where} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const firebaseConfig={
   apiKey:"AIzaSyDdzv_gd1Yf2NY94MlXp016Kb5kStj59aA",
@@ -394,7 +404,7 @@ async function recordLogin(){
   try{await httpsCallable(getFunctions(app,"us-central1"),"recordLogin")()}
   catch(e){console.warn("Network check not set up yet",e&&e.code)}
 }
-let me=null,authReady=false,needs=[],vols=[],reviews=[],unsubs=[],pending=null;
+let site=null,siteAt=0,pendingUser=null,me=null,authReady=false,needs=[],vols=[],reviews=[],unsubs=[],pending=null;
 const addr={};
 const addrGeo={};
 const loaded={needs:false,vols:false};
@@ -517,7 +527,7 @@ function render(){
   $("sOpen").textContent=signedIn?needs.filter(n=>!n.matchedVolId).length:"–";
   $("sVol").textContent=signedIn?vols.length:"–";
   $("sMatch").textContent=signedIn?needs.filter(n=>n.matchedVolId).length:"–";
-  $("sHrs").textContent=signedIn?fmtH(needs.reduce((t,n)=>t+(n.completed?(+n.hours||0):0),0)):"–";
+  $("sHrs").textContent=signedIn?fmtH(site?site.hours:needs.reduce((t,n)=>t+(n.completed?(+n.hours||0):0),0)):"–";
   renderImpact(signedIn);
   $("adminBtn").hidden=!isAdmin(me);if(adlg&&adlg.open)renderAdmin();
   $("nR").textContent=signedIn?needs.length:0;$("nV").textContent=signedIn?vols.length:0;
@@ -526,7 +536,7 @@ function render(){
   $("chips").innerHTML=['<button class="chip" type="button" data-cat="" aria-pressed="'+(cat==="")+'">All</button>']
     .concat(CATS.map(c=>`<button class="chip" type="button" data-cat="${esc(c)}" aria-pressed="${cat===c}">${esc(c)}</button>`)).join("");
 
-  $("authBtn").textContent=signedIn?"Sign out":(document.documentElement.dataset.layout==="phone"?"Sign in":"Sign in with Google");
+  $("authBtn").textContent=(signedIn||pendingUser)?"Sign out":"Sign in";
   const w=$("who");if(signedIn){w.hidden=false;w.textContent=myName()||"Signed in"}else w.hidden=true;
   $("status").innerHTML=statusMsg?`<div class="note"><span>${esc(statusMsg)}</span></div>`:"";
 
@@ -534,9 +544,14 @@ function render(){
   $("mine").innerHTML=got.length?`<div class="notice">${ico(IC.check,20)}<div><b>You've been matched</b>${got.map(n=>`<div>${esc(nameOf(n.ownerId,n.ownerName))} · ${esc(n.title)} · ${esc(n.when)}${addr[n.id]?" · "+esc(addr[n.id]):""}</div>`).join("")}</div></div>`:"";
 
   if(!authReady){$("count").textContent="";$("list").innerHTML=`<div class="empty"><h3>Loading</h3><p>Checking your sign-in.</p></div>`;return}
+  if(pendingUser){
+    $("count").textContent="";
+    $("list").innerHTML=`<div class="empty"><h3>Verify your email</h3><p>Enter the code we sent to ${esc(pendingUser.email||"your email")} to start using Livingston Helpers.</p><button class="btn primary" type="button" data-act="verify">Enter code</button></div>`;
+    return;
+  }
   if(!signedIn){
     $("count").textContent="";
-    $("list").innerHTML=`<div class="empty"><h3>Sign in to see the board</h3><p>Livingston Helpers is for neighbors. Sign in with Google to browse requests, offer help, or ask for it.</p><button class="btn primary" type="button" data-act="signin">Sign in with Google</button></div>`;
+    $("list").innerHTML=`<div class="empty"><h3>Sign in to see the board</h3><p>Livingston Helpers is for neighbors. Sign in with your email or Google to browse requests, offer help, or ask for it.</p><button class="btn primary" type="button" data-act="signin">Sign in or create account</button></div>`;
     return;
   }
   let items,html;
@@ -577,7 +592,23 @@ function fail(e,what){
   else toast("Couldn't save that. Try again.");
 }
 
-async function signIn(){
+/* ---- Sign in: Google, or email + password with a 6-digit email code ---- */
+const audlg=$("audlg"),auform=$("auform");
+const fns=()=>getFunctions(app,"us-central1");
+const GICON='<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.9 2.4 30.4 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.1 5.5c4.2-3.9 7.2-9.6 7.2-16.9z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.4 0 11.9-2.1 15.9-5.8l-7.1-5.5c-2 1.4-4.6 2.3-8.8 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>';
+const XICON=()=>ico(IC.x,18);
+function authMsg(e){
+  const c=(e&&e.code)||"";
+  if(c==="auth/invalid-credential"||c==="auth/wrong-password"||c==="auth/user-not-found"||c==="auth/invalid-login-credentials")return "That email or password isn't right.";
+  if(c==="auth/email-already-in-use")return "There's already an account with that email. Try signing in instead.";
+  if(c==="auth/weak-password")return "Pick a longer password (at least 8 characters).";
+  if(c==="auth/invalid-email")return "That email address doesn't look right.";
+  if(c==="auth/too-many-requests")return "Too many tries. Wait a few minutes and try again.";
+  if(c==="auth/network-request-failed")return "No connection. Try again in a moment.";
+  if(c==="auth/operation-not-allowed")return "Email sign-in isn't turned on yet in Firebase (Authentication, Sign-in method).";
+  return "Something went wrong. Try again.";
+}
+async function googleSignIn(){
   try{const pr=new GoogleAuthProvider();pr.setCustomParameters({prompt:"select_account"});await signInWithPopup(auth,pr)}
   catch(e){
     if(e&&(e.code==="auth/popup-closed-by-user"||e.code==="auth/cancelled-popup-request"))return;
@@ -587,7 +618,117 @@ async function signIn(){
     console.error(e);
   }
 }
-$("authBtn").onclick=()=>{me?signOut(auth):signIn()};
+function signIn(mode){
+  if(pendingUser){openVerify();return}
+  renderAuth(mode==="up"?"up":"in");
+  if(!audlg.open)audlg.showModal();
+}
+function renderAuth(mode){
+  const up=mode==="up";
+  auform.innerHTML=`<div class="sheet-head"><div><h2 id="autitle">${up?"Create your account":"Sign in"}</h2><p class="sub">${up?"We'll email you a 6-digit code to confirm it's you.":"Welcome back, neighbor."}</p></div>
+    <button class="icon-btn" type="button" id="auclose" aria-label="Close">${XICON()}</button></div>
+  <button class="btn gbtn" type="button" id="augoogle" style="margin-top:16px">${GICON}Continue with Google</button>
+  <div class="or" aria-hidden="true">or use your email</div>
+  ${up?'<label class="f" for="auname">Your name</label><input type="text" id="auname" maxlength="40" autocomplete="name" placeholder="First name and last initial">':""}
+  <label class="f" for="auemail">Email</label>
+  <input type="email" id="auemail" autocomplete="email" inputmode="email" maxlength="120">
+  <label class="f" for="aupass">Password</label>
+  <input type="password" id="aupass" autocomplete="${up?"new-password":"current-password"}" maxlength="128">
+  ${up?'<p class="hint">At least 8 characters.</p>':""}
+  <div class="err" id="auerr" role="alert"></div>
+  <div class="actions"><button class="btn primary" type="submit" id="ausubmit" style="width:100%">${up?"Create account":"Sign in"}</button></div>
+  <div class="linkrow"><button class="lnk" type="button" id="auswitch">${up?"I already have an account":"Create an account"}</button>${up?"":'<button class="lnk" type="button" id="auforgot">Forgot password?</button>'}</div>`;
+  $("auclose").onclick=()=>audlg.close();
+  $("augoogle").onclick=async()=>{$("auerr").textContent="";await googleSignIn()};
+  $("auswitch").onclick=()=>renderAuth(up?"in":"up");
+  if($("auforgot"))$("auforgot").onclick=async()=>{
+    const em=$("auemail").value.trim();
+    if(!em){$("auerr").textContent="Type your email above first.";$("auemail").focus();return}
+    try{await sendPasswordResetEmail(auth,em)}catch(e){if(e&&e.code==="auth/invalid-email"){$("auerr").textContent=authMsg(e);return}}
+    toast("If that email has an account, a reset link is on its way.");
+  };
+  auform.onsubmit=async ev=>{
+    ev.preventDefault();
+    const em=$("auemail").value.trim(),pw=$("aupass").value,nm=up?$("auname").value.trim():"";
+    const err=$("auerr");err.textContent="";
+    if(!em||!pw){err.textContent="Enter your email and password.";return}
+    if(up&&!nm){err.textContent="Enter your name.";return}
+    if(up&&pw.length<8){err.textContent="Pick a longer password (at least 8 characters).";return}
+    $("ausubmit").disabled=true;
+    try{
+      if(up){const cr=await createUserWithEmailAndPassword(auth,em,pw);try{await updateProfile(cr.user,{displayName:nm.slice(0,40)})}catch(e){console.warn(e)}}
+      else await signInWithEmailAndPassword(auth,em,pw);
+    }catch(e){console.error(e);err.textContent=authMsg(e);$("ausubmit").disabled=false}
+  };
+  setTimeout(()=>{const f=$(up?"auname":"auemail");if(f)f.focus()},30);
+}
+
+/* Email verification: a 6-digit code (needs the sendVerifyCode / checkVerifyCode Cloud Functions).
+   If those aren't deployed yet, it falls back to Firebase's built-in verification link. */
+let sentFor=null,linkMode=false,resendAt=0,resendTimer=null;
+async function sendCode(quiet){
+  const u=pendingUser;if(!u)return;
+  resendAt=Date.now()+30000;
+  try{
+    await httpsCallable(fns(),"sendVerifyCode")();
+    linkMode=false;sentFor=u.uid;if(!quiet)toast("Code sent to "+u.email);
+  }catch(e){
+    const c=(e&&e.code)||"";
+    if(c==="functions/resource-exhausted"){linkMode=false;sentFor=u.uid;toast("A code was just sent. Check your email (and spam).")}
+    else if(/not-found|unimplemented|internal|unavailable|failed-precondition|unknown/.test(c)){
+      try{await sendEmailVerification(u);linkMode=true;sentFor=u.uid;if(!quiet)toast("Verification link sent to "+u.email)}
+      catch(e2){console.error(e2);toast("Couldn't send the email. Try again in a minute.")}
+    }else{console.error(e);toast("Couldn't send the code. Try again in a minute.")}
+  }
+  if(audlg.open&&pendingUser)renderVerify();
+}
+function renderVerify(){
+  const u=pendingUser;if(!u)return;
+  auform.innerHTML=`<div class="sheet-head"><div><h2 id="autitle">Verify your email</h2><p class="sub">${linkMode
+    ?`We emailed a verification link to <b>${esc(u.email)}</b>. Open it, then come back and tap the button below.`
+    :`We sent a 6-digit code to <b>${esc(u.email)}</b>. It expires in 10 minutes.`}</p></div>
+    <button class="icon-btn" type="button" id="auclose" aria-label="Close">${XICON()}</button></div>
+  ${linkMode?"":'<label class="f" for="aucode">Enter your code</label><input type="text" class="code" id="aucode" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" aria-describedby="auhint">'}
+  <p class="hint" id="auhint">Can't find it? Check your spam folder.</p>
+  <div class="err" id="auerr" role="alert"></div>
+  <div class="actions"><button class="btn primary" type="submit" id="ausubmit" style="width:100%">${linkMode?"I've verified my email":"Verify"}</button></div>
+  <div class="linkrow"><button class="lnk" type="button" id="auresend"></button><button class="lnk" type="button" id="auout">Sign out</button></div>`;
+  $("auclose").onclick=()=>audlg.close();
+  $("auout").onclick=async()=>{audlg.close();sentFor=null;await signOut(auth)};
+  const rb=$("auresend");
+  const tick=()=>{const left=Math.ceil((resendAt-Date.now())/1000);if(left>0){rb.disabled=true;rb.textContent="Send again in "+left+"s"}else{rb.disabled=false;rb.textContent=linkMode?"Send the link again":"Send a new code";clearInterval(resendTimer)}};
+  clearInterval(resendTimer);tick();resendTimer=setInterval(()=>{if(!audlg.open||!$("auresend")){clearInterval(resendTimer);return}tick()},1000);
+  rb.onclick=()=>{rb.disabled=true;sendCode()};
+  const ci=$("aucode");
+  if(ci){ci.oninput=()=>{ci.value=ci.value.replace(/\D/g,"").slice(0,6);if(ci.value.length===6)auform.requestSubmit()};setTimeout(()=>ci.focus(),30)}
+  auform.onsubmit=async ev=>{
+    ev.preventDefault();
+    const err=$("auerr");err.textContent="";$("ausubmit").disabled=true;
+    try{
+      if(!linkMode){
+        const code=ci.value.trim();
+        if(!/^\d{6}$/.test(code)){err.textContent="Enter the 6-digit code.";$("ausubmit").disabled=false;return}
+        await httpsCallable(fns(),"checkVerifyCode")({code});
+      }
+      await u.reload();await u.getIdToken(true);
+      if(u.emailVerified){audlg.close();activate(u);toast("Email verified. Welcome!")}
+      else{err.textContent="Not verified yet. Open the link in your email first.";$("ausubmit").disabled=false}
+    }catch(e){
+      console.error(e);
+      const c=(e&&e.code)||"";
+      err.textContent=c.startsWith("functions/")&&e.message&&!/^internal$/i.test(e.message)?e.message:"Couldn't check that. Try again.";
+      $("ausubmit").disabled=false;if(ci){ci.select()}
+    }
+  };
+}
+function openVerify(){
+  if(!pendingUser)return;
+  renderVerify();
+  if(!audlg.open)audlg.showModal();
+  if(sentFor!==pendingUser.uid){sentFor=pendingUser.uid;sendCode(true)}
+}
+audlg.addEventListener("click",e=>{if(e.target===audlg)audlg.close()});
+$("authBtn").onclick=()=>{(me||pendingUser)?signOut(auth):signIn()};
 
 function stop(){unsubs.forEach(u=>u());unsubs=[]}
 function onErr(e){
@@ -615,7 +756,7 @@ function start(){
   stop();loaded.needs=loaded.vols=false;
   unsubs.push(onSnapshot(doc(db,"users",me.uid),s=>{blocked=(s.exists()&&s.data().blocked)||{};render()},e=>console.error(e)));
   unsubs.push(onSnapshot(query(collection(db,"needs"),orderBy("created","desc"),limit(200)),s=>{
-    needs=s.docs.map(d=>{const x={id:d.id,...d.data()};x.cat=fixCat(x.cat);return x});loaded.needs=true;statusMsg="";render();loadAddresses();syncWatchers();notifyMatches();
+    needs=s.docs.map(d=>{const x={id:d.id,...d.data()};x.cat=fixCat(x.cat);return x});loaded.needs=true;statusMsg="";render();loadSite();loadAddresses();syncWatchers();notifyMatches();
   },onErr));
   unsubs.push(onSnapshot(query(collection(db,"vols"),orderBy("updated","desc"),limit(200)),s=>{
     vols=s.docs.map(d=>{const x={id:d.id,...d.data()};if(Array.isArray(x.cats))x.cats=[...new Set(x.cats.map(fixCat))];return x});loaded.vols=true;render();
@@ -626,11 +767,38 @@ function start(){
     reviews=s.docs.map(d=>({id:d.id,...d.data()}));render();
   },e=>console.error(e)));
 }
-onAuthStateChanged(auth,u=>{
-  me=u;authReady=true;
-  if(u){start();recordLogin();if(pending){const k=pending;pending=null;openForm(k)}}
-  else{loginLogged=false;ipRows=[];stop();needs=[];vols=[];reviews=[];reports=[];Object.keys(addr).forEach(k=>delete addr[k]);blocked={};Object.keys(addrGeo).forEach(k=>delete addrGeo[k]);stopWatchers();primed=false;seenMatch.clear();seenDone.clear();seenCancel.clear()}
+/* Website-wide totals across every account (counted by the database, not limited to the 200 newest posts) */
+async function loadSite(force){
+  if(!me||(!force&&Date.now()-siteAt<15000))return;
+  siteAt=Date.now();
+  try{
+    const base=collection(db,"needs");
+    const [a,b]=await Promise.all([
+      getAggregateFromServer(query(base,where("completed","==",true)),{h:sum("hours"),c:count()}),
+      getAggregateFromServer(query(base,where("completed","==",true),where("confirmed","==",true)),{h:sum("hours")})
+    ]);
+    site={hours:+a.data().h||0,tasks:a.data().c||0,conf:+b.data().h||0};
+    render();
+  }catch(e){console.warn("Site totals",e&&e.code);siteAt=0}
+}
+function activate(u){
+  me=u;pendingUser=null;
+  start();recordLogin();loadSite(true);
+  if(pending){const k=pending;pending=null;openForm(k)}
   render();
+}
+function clearApp(){site=null;siteAt=0;loginLogged=false;ipRows=[];stop();needs=[];vols=[];reviews=[];reports=[];Object.keys(addr).forEach(k=>delete addr[k]);blocked={};Object.keys(addrGeo).forEach(k=>delete addrGeo[k]);stopWatchers();primed=false;seenMatch.clear();seenDone.clear();seenCancel.clear()}
+onAuthStateChanged(auth,u=>{
+  authReady=true;
+  if(u&&u.emailVerified){
+    if(audlg.open)audlg.close();
+    activate(u);
+  }else if(u){
+    me=null;pendingUser=u;clearApp();render();
+    openVerify();
+  }else{
+    me=null;pendingUser=null;clearApp();render();
+  }
 });
 
 async function connect(needId,volId){
@@ -664,6 +832,7 @@ $("list").addEventListener("click",e=>{
   else if(d.del)removeNeed(d.del);
   else if(d.delvol)removeVol();
   else if(d.act==="signin")signIn();
+  else if(d.act==="verify")openVerify();
   else if(d.act==="new-need")openForm("need");
   else if(d.act==="new-vol"||d.act==="edit-vol")openForm("vol");
   else if(d.act==="clear-filters"){cat="";q="";appOnly=false;$("appOnly").checked=false;$("search").value="";render()}
@@ -967,11 +1136,15 @@ function renderImpact(signedIn){
   const done=needs.filter(n=>n.completed),sum=a=>a.reduce((t,n)=>t+(+n.hours||0),0);
   const m0=new Date();m0.setDate(1);m0.setHours(0,0,0,0);
   const vr=visibleReviews(),avg=vr.length?vr.reduce((t,r)=>t+(+r.rating||0),0)/vr.length:0;
-  const tiles=[[fmtH(sum(done)),"hours given"],[fmtH(sum(done.filter(n=>n.confirmed))),"hours confirmed"],[done.length,"tasks completed"],[fmtH(sum(done.filter(n=>(n.completedAt||0)>=m0.getTime()))),"hours this month"],[vols.length,"volunteers"],[vols.filter(v=>v.approved).length,"approved students"],[vr.length?"★ "+avg.toFixed(1):"–","average rating"]];
+  const tiles=[[fmtH(site?site.hours:sum(done)),"total hours, all accounts"],[fmtH(site?site.conf:sum(done.filter(n=>n.confirmed))),"hours confirmed"],[site?site.tasks:done.length,"tasks completed"],[fmtH(sum(done.filter(n=>(n.completedAt||0)>=m0.getTime()))),"hours this month"],[vols.length,"volunteers"],[vols.filter(v=>v.approved).length,"approved students"],[vr.length?"★ "+avg.toFixed(1):"–","average rating"]];
   $("tiles").innerHTML=tiles.map(t=>`<div class="tile"><b>${t[0]}</b><span>${t[1]}</span></div>`).join("");
   const c={};needs.forEach(n=>{c[n.cat]=(c[n.cat]||0)+1});
   const top=Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,5),mx=top.length?top[0][1]:1;
-  $("bars").innerHTML=top.length?'<div class="hint" style="margin:0">Most requested help</div>'+top.map(([k,v])=>`<div class="bar-row"><span>${esc(k)}</span><i style="width:${Math.max(4,Math.round(v/mx*100))}%"></i><span>${v}</span></div>`).join(""):"";
+  const bh={};done.forEach(n=>{if(n.matchedVolId)bh[n.matchedVolId]=(bh[n.matchedVolId]||0)+(+n.hours||0)});
+  const tv=Object.entries(bh).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,8),mh=tv.length?tv[0][1]:1;
+  const nmv=id=>{const n=done.find(x=>x.matchedVolId===id);return nameOf(id,n&&n.matchedVolName)};
+  $("bars").innerHTML=(top.length?'<div class="hint" style="margin:0">Most requested help</div>'+top.map(([k,v])=>`<div class="bar-row"><span>${esc(k)}</span><i style="width:${Math.max(4,Math.round(v/mx*100))}%"></i><span>${v}</span></div>`).join(""):"")
+    +(tv.length?'<div class="hint" style="margin:14px 0 0">Hours by volunteer (recent jobs)</div>'+tv.map(([id,h])=>`<div class="bar-row"><span>${esc(nmv(id))}</span><i style="width:${Math.max(4,Math.round(h/mh*100))}%"></i><span>${fmtH(h)}</span></div>`).join(""):"");
 }
 $("cReport").onclick=()=>{if(chatOther)openReport("chat",chatId,chatOther.uid)};
 $("cBlock").onclick=()=>{if(chatOther)blockUser(chatOther.uid,chatOther.name)};
