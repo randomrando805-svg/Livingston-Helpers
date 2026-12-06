@@ -249,7 +249,7 @@ html[data-layout="phone"] .card .row .btn{flex:1 1 auto}
 html[data-layout="phone"] .btn.sm{min-height:42px}
 html[data-layout="phone"] .tiles{grid-template-columns:1fr 1fr}
 html[data-layout="phone"] .bar-row{grid-template-columns:minmax(80px,110px) 1fr 30px}
-input[type=email],input[type=password]{font:inherit;color:var(--ink);background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;width:100%;min-height:44px}
+input[type=date],input[type=email],input[type=password]{font:inherit;color:var(--ink);background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;width:100%;min-height:44px}
 input.code{font-size:1.8rem;letter-spacing:.5em;text-align:center;font-variant-numeric:tabular-nums;padding-left:.5em}
 .gbtn{width:100%;gap:10px}
 .gbtn svg{flex:none}
@@ -404,7 +404,7 @@ async function recordLogin(){
   try{await httpsCallable(getFunctions(app,"us-central1"),"recordLogin")()}
   catch(e){console.warn("Network check not set up yet",e&&e.code)}
 }
-let site=null,siteAt=0,pendingUser=null,me=null,authReady=false,needs=[],vols=[],reviews=[],unsubs=[],pending=null;
+let ageUser=null,profile=null,site=null,siteAt=0,pendingUser=null,me=null,authReady=false,needs=[],vols=[],reviews=[],unsubs=[],pending=null;
 const addr={};
 const addrGeo={};
 const loaded={needs:false,vols:false};
@@ -536,7 +536,7 @@ function render(){
   $("chips").innerHTML=['<button class="chip" type="button" data-cat="" aria-pressed="'+(cat==="")+'">All</button>']
     .concat(CATS.map(c=>`<button class="chip" type="button" data-cat="${esc(c)}" aria-pressed="${cat===c}">${esc(c)}</button>`)).join("");
 
-  $("authBtn").textContent=(signedIn||pendingUser)?"Sign out":"Sign in";
+  $("authBtn").textContent=(signedIn||pendingUser||ageUser)?"Sign out":"Sign in";
   const w=$("who");if(signedIn){w.hidden=false;w.textContent=myName()||"Signed in"}else w.hidden=true;
   $("status").innerHTML=statusMsg?`<div class="note"><span>${esc(statusMsg)}</span></div>`:"";
 
@@ -544,6 +544,11 @@ function render(){
   $("mine").innerHTML=got.length?`<div class="notice">${ico(IC.check,20)}<div><b>You've been matched</b>${got.map(n=>`<div>${esc(nameOf(n.ownerId,n.ownerName))} · ${esc(n.title)} · ${esc(n.when)}${addr[n.id]?" · "+esc(addr[n.id]):""}</div>`).join("")}</div></div>`:"";
 
   if(!authReady){$("count").textContent="";$("list").innerHTML=`<div class="empty"><h3>Loading</h3><p>Checking your sign-in.</p></div>`;return}
+  if(ageUser){
+    $("count").textContent="";
+    $("list").innerHTML=`<div class="empty"><h3>One quick step</h3><p>Enter your birthdate and age to start using Livingston Helpers.</p><button class="btn primary" type="button" data-act="age">Enter birthdate</button></div>`;
+    return;
+  }
   if(pendingUser){
     $("count").textContent="";
     $("list").innerHTML=`<div class="empty"><h3>Verify your email</h3><p>Enter the code we sent to ${esc(pendingUser.email||"your email")} to start using Livingston Helpers.</p><button class="btn primary" type="button" data-act="verify">Enter code</button></div>`;
@@ -620,6 +625,7 @@ async function googleSignIn(){
 }
 function signIn(mode){
   if(pendingUser){openVerify();return}
+  if(ageUser){openAge();return}
   renderAuth(mode==="up"?"up":"in");
   if(!audlg.open)audlg.showModal();
 }
@@ -727,8 +733,9 @@ function openVerify(){
   if(!audlg.open)audlg.showModal();
   if(sentFor!==pendingUser.uid){sentFor=pendingUser.uid;sendCode(true)}
 }
-audlg.addEventListener("click",e=>{if(e.target===audlg)audlg.close()});
-$("authBtn").onclick=()=>{(me||pendingUser)?signOut(auth):signIn()};
+audlg.addEventListener("click",e=>{if(e.target===audlg&&!ageUser)audlg.close()});
+audlg.addEventListener("cancel",e=>{if(ageUser)e.preventDefault()});
+$("authBtn").onclick=()=>{(me||pendingUser||ageUser)?signOut(auth):signIn()};
 
 function stop(){unsubs.forEach(u=>u());unsubs=[]}
 function onErr(e){
@@ -781,13 +788,56 @@ async function loadSite(force){
     render();
   }catch(e){console.warn("Site totals",e&&e.code);siteAt=0}
 }
-function activate(u){
-  me=u;pendingUser=null;
+async function activate(u){
+  pendingUser=null;
+  let p=null,failed=false;
+  try{const sn=await getDoc(doc(db,"users",u.uid));p=sn.exists()?sn.data():null}catch(e){console.warn("profile",e&&e.code);failed=true}
+  if(!p||!p.birthdate){
+    clearApp();me=null;ageUser=u;render();
+    if(failed)toast("Couldn't check your profile. Check your connection.");
+    openAge();return;
+  }
+  profile=p;ageUser=null;me=u;
   start();recordLogin();loadSite(true);
   if(pending){const k=pending;pending=null;openForm(k)}
   render();
 }
-function clearApp(){site=null;siteAt=0;loginLogged=false;ipRows=[];stop();needs=[];vols=[];reviews=[];reports=[];Object.keys(addr).forEach(k=>delete addr[k]);blocked={};Object.keys(addrGeo).forEach(k=>delete addrGeo[k]);stopWatchers();primed=false;seenMatch.clear();seenDone.clear();seenCancel.clear()}
+/* Age gate: everyone must enter their birthdate and age before using the site */
+const MIN_AGE=13;
+function calcAge(iso){const [y,m,d]=iso.split("-").map(Number),t=new Date();let a=t.getFullYear()-y;if(t.getMonth()+1<m||(t.getMonth()+1===m&&t.getDate()<d))a--;return a}
+function ageMinor(){return profile&&profile.birthdate?calcAge(profile.birthdate)<18:null}
+function renderAge(){
+  const t=new Date(),today=t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0");
+  auform.innerHTML=`<div class="sheet-head"><div><h2 id="autitle">One quick step</h2><p class="sub">Enter your birthdate and age to start using Livingston Helpers. We use it to keep younger volunteers safe. It is never shown to other people.</p></div></div>
+  <label class="f" for="aubd">Birthdate</label><input type="date" id="aubd" min="1900-01-01" max="${today}" required>
+  <label class="f" for="auage">Age</label><input type="number" id="auage" inputmode="numeric" min="1" max="120" step="1" required>
+  <p class="hint">Your age has to match your birthdate. You can't change these later. You must be ${MIN_AGE} or older.</p>
+  <div class="err" id="auerr" role="alert"></div>
+  <div class="actions"><button class="btn primary" type="submit" id="ausubmit" style="width:100%">Continue</button></div>
+  <div class="linkrow"><button class="lnk" type="button" id="auout">Sign out</button></div>`;
+  $("auout").onclick=async()=>{audlg.close();await signOut(auth)};
+  auform.onsubmit=async ev=>{
+    ev.preventDefault();
+    const u=ageUser;if(!u)return;
+    const err=$("auerr");err.textContent="";
+    const bd=$("aubd").value,ag=Number($("auage").value);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(bd)){err.textContent="Enter your birthdate.";return}
+    const calc=calcAge(bd);
+    if(bd>today||calc<0||calc>120){err.textContent="That birthdate doesn't look right.";return}
+    if(!Number.isInteger(ag)||ag<1){err.textContent="Enter your age as a whole number.";return}
+    if(ag!==calc){err.textContent="Your age and birthdate don't match. Check both and try again.";return}
+    if(calc<MIN_AGE){err.textContent="You must be at least "+MIN_AGE+" to use Livingston Helpers.";return}
+    $("ausubmit").disabled=true;
+    try{
+      await setDoc(doc(db,"users",u.uid),{birthdate:bd,age:calc,profileAt:Date.now()},{merge:true});
+      audlg.close();toast("Thanks! You're all set.");
+      await activate(u);
+    }catch(e){console.error(e);err.textContent="Couldn't save that. Try again.";$("ausubmit").disabled=false}
+  };
+  setTimeout(()=>{const f=$("aubd");if(f)f.focus()},30);
+}
+function openAge(){if(!ageUser)return;renderAge();if(!audlg.open)audlg.showModal()}
+function clearApp(){profile=null;ageUser=null;site=null;siteAt=0;loginLogged=false;ipRows=[];stop();needs=[];vols=[];reviews=[];reports=[];Object.keys(addr).forEach(k=>delete addr[k]);blocked={};Object.keys(addrGeo).forEach(k=>delete addrGeo[k]);stopWatchers();primed=false;seenMatch.clear();seenDone.clear();seenCancel.clear()}
 onAuthStateChanged(auth,u=>{
   authReady=true;
   if(u&&u.emailVerified){
@@ -833,6 +883,7 @@ $("list").addEventListener("click",e=>{
   else if(d.delvol)removeVol();
   else if(d.act==="signin")signIn();
   else if(d.act==="verify")openVerify();
+  else if(d.act==="age")openAge();
   else if(d.act==="new-need")openForm("need");
   else if(d.act==="new-vol"||d.act==="edit-vol")openForm("vol");
   else if(d.act==="clear-filters"){cat="";q="";appOnly=false;$("appOnly").checked=false;$("search").value="";render()}
@@ -876,7 +927,7 @@ function openForm(kind){
   <p class="hint">Livingston, NJ addresses only. Only you and the volunteer you connect with can see it.</p>
   <p class="hint">Safety: meet at the door or in a public place, and have another adult home if you can.</p>
   <p class="hint">We check that the address exists in Livingston, NJ before posting. Volunteers only see a rough distance (about a mile), never your address.</p>`:""}
-  ${need?"":`<label class="f" for="f8">Age group</label><select id="f8"><option value="adult"${mineVol&&mineVol.minor?"":" selected"}>18 or older</option><option value="minor"${mineVol&&mineVol.minor?" selected":""}>Under 18</option></select><label class="urgent" for="f9"><input type="checkbox" id="f9"${mineVol&&mineVol.parentOk?" checked":""}> A parent or guardian knows I'm volunteering (required if under 18)</label>`}<label class="f" for="${need?"f5d":"f5"}">${need?"What day and time?":"When are you free?"}</label>
+  ${need?"":`<label class="f" for="f8">Age group</label><select id="f8"${ageMinor()!==null?" disabled":""}><option value="adult"${(ageMinor()!==null?ageMinor():mineVol&&mineVol.minor)?"":" selected"}>18 or older</option><option value="minor"${(ageMinor()!==null?ageMinor():mineVol&&mineVol.minor)?" selected":""}>Under 18</option></select><label class="urgent" for="f9"><input type="checkbox" id="f9"${mineVol&&mineVol.parentOk?" checked":""}> A parent or guardian knows I'm volunteering (required if under 18)</label>`}<label class="f" for="${need?"f5d":"f5"}">${need?"What day and time?":"When are you free?"}</label>
   ${need?`<div style="display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px"><input type="date" id="f5d" required min="${todayStr()}" aria-label="Date"><input type="time" id="f5t" required aria-label="Time"></div><p class="hint">The date and time you want the volunteer to arrive. Both people see it, and it can be added to a calendar once you are matched.</p>`:`<input type="text" id="f5" required maxlength="40" value="${mineVol?esc(mineVol.when):""}" placeholder="Example: Weeknights after 6">`}
   ${need?`<label class="f" for="f11">Estimated hours it will take</label><input type="number" id="f11" required min="0.25" max="24" step="0.25" inputmode="decimal" placeholder="Example: 2"><p class="hint">Your best guess, to the nearest quarter hour. Volunteers see this before they say yes.</p>`:""}
   ${need?"":`<label class="urgent" for="f10"><input type="checkbox" id="f10"${mineVol&&mineVol.approx?" checked":""}> Show how far I am from requests</label><p class="hint">Shares a rough location (rounded to about a mile), never your exact spot. Requesters see a distance, not a pin.</p>`}
