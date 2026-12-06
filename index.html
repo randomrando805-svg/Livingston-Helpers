@@ -395,7 +395,10 @@ const NEEDS_PRO=/\b(electric\w*|wiring|plumb\w*|gas ?line|furnace|boiler|hvac|ro
 const CANCEL_REASONS=["Schedule conflict","Something came up","No longer needed","Not a good fit","Can't reach the other person","Other"];
 const AREA="Livingston, NJ";
 const BADGE=' <span class="badge" title="Verified lps-students.org account">✓ Approved</span>';
-const isSchool=u=>!!(u&&u.emailVerified&&/@lps-students\.org$/i.test(u.email||""));
+/* @lps-students.org emails count as verified students automatically (no email link or code) */
+const isSchoolEmail=e=>/@lps-students\.org$/i.test(String(e||"").trim());
+const isSchool=u=>!!(u&&isSchoolEmail(u.email));
+const isOk=u=>!!(u&&(u.emailVerified||isSchoolEmail(u.email)));
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ico=(d,s)=>`<svg viewBox="0 0 24 24" width="${s||16}" height="${s||16}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -681,8 +684,6 @@ function fail(e,what){
 /* ---- Sign in: Google, or email + password with a 6-digit email code ---- */
 const audlg=$("audlg"),auform=$("auform");
 const fns=()=>getFunctions(app,"us-central1");
-const isSchoolEmail=e=>/@lps-students\.org$/i.test(String(e||"").trim());
-const SCHOOL_MSG="School accounts sign in with Google, so there is no email link to open. Tap \u201cContinue with Google\u201d and pick your lps-students.org account.";
 const GICON='<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.9 2.4 30.4 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.1 5.5c4.2-3.9 7.2-9.6 7.2-16.9z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.4 0 11.9-2.1 15.9-5.8l-7.1-5.5c-2 1.4-4.6 2.3-8.8 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>';
 const XICON=()=>ico(IC.x,18);
 function authMsg(e){
@@ -714,10 +715,9 @@ function signIn(mode){
 }
 function renderAuth(mode){
   const up=mode==="up";
-  auform.innerHTML=`<div class="sheet-head"><div><h2 id="autitle">${up?"Create your account":"Sign in"}</h2><p class="sub">${up?"We'll email you a 6-digit code to confirm it's you.":"Welcome back, neighbor."}</p></div>
+  auform.innerHTML=`<div class="sheet-head"><div><h2 id="autitle">${up?"Create your account":"Sign in"}</h2><p class="sub">${up?"We'll email you a 6-digit code to confirm it's you. Student emails ending in @lps-students.org are verified automatically.":"Welcome back, neighbor."}</p></div>
     <button class="icon-btn" type="button" id="auclose" aria-label="Close">${XICON()}</button></div>
   <button class="btn gbtn" type="button" id="augoogle" style="margin-top:16px">${GICON}Continue with Google</button>
-  <p class="hint" style="margin:8px 2px 0">Students: use your lps-students.org Google account. It is verified automatically, with no email link.</p>
   <div class="or" aria-hidden="true">or use your email</div>
   ${up?'<label class="f" for="auname">Your name</label><input type="text" id="auname" maxlength="40" autocomplete="name" placeholder="First name and last initial">':""}
   <label class="f" for="auemail">Email</label>
@@ -725,13 +725,11 @@ function renderAuth(mode){
   <label class="f" for="aupass">Password</label>
   <input type="password" id="aupass" autocomplete="${up?"new-password":"current-password"}" maxlength="128">
   ${up?'<p class="hint">At least 8 characters.</p>':""}
-  <p class="hint" id="auschool" hidden>${SCHOOL_MSG}</p>
   <div class="err" id="auerr" role="alert"></div>
   <div class="actions"><button class="btn primary" type="submit" id="ausubmit" style="width:100%">${up?"Create account":"Sign in"}</button></div>
   <div class="linkrow"><button class="lnk" type="button" id="auswitch">${up?"I already have an account":"Create an account"}</button>${up?"":'<button class="lnk" type="button" id="auforgot">Forgot password?</button>'}</div>`;
   $("auclose").onclick=()=>audlg.close();
   $("augoogle").onclick=async()=>{$("auerr").textContent="";await googleSignIn()};
-  $("auemail").oninput=()=>{$("auschool").hidden=!isSchoolEmail($("auemail").value)};
   $("auswitch").onclick=()=>renderAuth(up?"in":"up");
   if($("auforgot"))$("auforgot").onclick=async()=>{
     const em=$("auemail").value.trim();
@@ -743,7 +741,6 @@ function renderAuth(mode){
     ev.preventDefault();
     const em=$("auemail").value.trim(),pw=$("aupass").value,nm=up?$("auname").value.trim():"";
     const err=$("auerr");err.textContent="";
-    if(isSchoolEmail(em)){$("auschool").hidden=false;err.textContent="Use Continue with Google for school accounts.";$("augoogle").focus();return}
     if(!em||!pw){err.textContent="Enter your email and password.";return}
     if(up&&!nm){err.textContent="Enter your name.";return}
     if(up&&pw.length<8){err.textContent="Pick a longer password (at least 8 characters).";return}
@@ -777,15 +774,6 @@ async function sendCode(quiet){
 }
 function renderVerify(){
   const u=pendingUser;if(!u)return;
-  if(isSchoolEmail(u.email)){
-    auform.innerHTML=`<div class="sheet-head"><div><h2 id="autitle">Use your school Google account</h2><p class="sub">${SCHOOL_MSG}</p></div><button class="icon-btn" type="button" id="auclose" aria-label="Close">${XICON()}</button></div>
-    <button class="btn primary gbtn" type="button" id="augoogle" style="margin-top:16px">${GICON}Continue with Google</button>
-    <div class="linkrow"><button class="lnk" type="button" id="auout">Sign out</button></div>`;
-    $("auclose").onclick=()=>audlg.close();
-    $("augoogle").onclick=async()=>{await googleSignIn()};
-    $("auout").onclick=async()=>{audlg.close();sentFor=null;await signOut(auth)};
-    return;
-  }
   auform.innerHTML=`<div class="sheet-head"><div><h2 id="autitle">Verify your email</h2><p class="sub">${linkMode
     ?`We emailed a verification link to <b>${esc(u.email)}</b>. Open it, then come back and tap the button below.`
     :`We sent a 6-digit code to <b>${esc(u.email)}</b>. It expires in 10 minutes.`}</p></div>
@@ -827,7 +815,7 @@ function openVerify(){
   if(!pendingUser)return;
   renderVerify();
   if(!audlg.open)audlg.showModal();
-  if(!isSchoolEmail(pendingUser.email)&&sentFor!==pendingUser.uid){sentFor=pendingUser.uid;sendCode(true)}
+  if(sentFor!==pendingUser.uid){sentFor=pendingUser.uid;sendCode(true)}
 }
 audlg.addEventListener("click",e=>{if(e.target===audlg&&!ageUser)audlg.close()});
 audlg.addEventListener("cancel",e=>{if(ageUser)e.preventDefault()});
@@ -936,7 +924,7 @@ function openAge(){if(!ageUser)return;renderAge();if(!audlg.open)audlg.showModal
 function clearApp(){profile=null;ageUser=null;site=null;siteAt=0;loginLogged=false;ipRows=[];stop();needs=[];vols=[];reviews=[];reports=[];Object.keys(addr).forEach(k=>delete addr[k]);blocked={};Object.keys(addrGeo).forEach(k=>delete addrGeo[k]);stopWatchers();primed=false;seenMatch.clear();seenDone.clear();seenCancel.clear()}
 onAuthStateChanged(auth,u=>{
   authReady=true;
-  if(u&&u.emailVerified){
+  if(isOk(u)){
     if(audlg.open)audlg.close();
     activate(u);
   }else if(u){
