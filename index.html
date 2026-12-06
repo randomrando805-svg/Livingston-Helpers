@@ -258,6 +258,15 @@ input.code{font-size:1.8rem;letter-spacing:.5em;text-align:center;font-variant-n
 .linkrow{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px}
 .lnk{background:none;border:0;padding:6px 0;font:600 .92rem var(--font-body);color:var(--help);text-decoration:underline;cursor:pointer;min-height:36px}
 .lnk:disabled{color:var(--muted);text-decoration:none;cursor:default}
+.pick{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.pick label{position:relative;cursor:pointer}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}
+.pick span{display:inline-block;font:600 .88rem var(--font-body);border:1.5px solid var(--line);background:var(--surface);color:var(--ink);border-radius:99px;padding:7px 14px;min-height:36px}
+.pick input:checked+span{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.pick input:focus-visible+span{outline:3px solid var(--help);outline-offset:2px}
+.why{font-size:.84rem;color:var(--muted);margin-top:6px;line-height:1.4}
+.why b{color:var(--ink)}
+.tchips{margin-top:10px}
 [hidden]{display:none!important}
 </style>
 
@@ -329,6 +338,7 @@ input.code{font-size:1.8rem;letter-spacing:.5em;text-align:center;font-variant-n
       <button class="btn sm" id="nearBtn" type="button" aria-pressed="false">Closest to me</button>
     </div>
     <div class="chips" id="chips" role="group" aria-label="Filter by category"></div>
+    <div class="chips tchips" id="timeChips" role="group" aria-label="Filter by time"></div>
     <label class="urgent" for="appOnly"><input type="checkbox" id="appOnly"> Approved only <span class="hint" style="margin:0">(verified lps-students.org accounts)</span></label>
     <p class="count" id="count" role="status" aria-live="polite"></p>
     <div class="grid" id="list" role="tabpanel"></div>
@@ -404,7 +414,7 @@ async function recordLogin(){
   try{await httpsCallable(getFunctions(app,"us-central1"),"recordLogin")()}
   catch(e){console.warn("Network check not set up yet",e&&e.code)}
 }
-let ageUser=null,profile=null,site=null,siteAt=0,pendingUser=null,me=null,authReady=false,needs=[],vols=[],reviews=[],unsubs=[],pending=null;
+let timeF="",ageUser=null,profile=null,site=null,siteAt=0,pendingUser=null,me=null,authReady=false,needs=[],vols=[],reviews=[],unsubs=[],pending=null;
 const addr={};
 const addrGeo={};
 const loaded={needs:false,vols:false};
@@ -423,7 +433,75 @@ let profileName="",profileLoaded=false,askedName=false;
 const myName=()=>((profileName||"").trim()||(me&&me.displayName)||"Neighbor");
 const nameOf=(id,name)=>(me&&id===me.uid?(myName()||name||"You"):(name||"A neighbor"));
 function initials(name){const p=String(name||"N").trim().split(/\s+/);return esc(((p[0]||"N")[0]+(p[1]?p[1][0]:"")).toUpperCase())}
-function score(n,v){let s=v.cats.includes(n.cat)?3:0;if(!s)return 0;if(n.urgent)s+=1;if(n.approx&&v.approx)s+=Math.max(0,1.5-miles(n.approx,v.approx)/4);const r=ratingOf(v.id);if(r.count)s+=r.avg/10;return s}
+/* ---- Time-aware urgency, volunteer availability and match scoring ---- */
+const DAYN=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],DAYORD=[1,2,3,4,5,6,0];
+const SLOTS=[["morning","Mornings"],["afternoon","Afternoons"],["evening","Evenings"]];
+const slotOf=d=>{const h=d.getHours();return h<12?"morning":h<17?"afternoon":"evening"};
+const dayStart=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime();
+function availText(a,note){
+  const days=a.days.length===7?"Every day":DAYORD.filter(d=>a.days.includes(d)).map(d=>DAYN[d]).join(", ");
+  const sl=a.slots.length===3?"any time of day":SLOTS.filter(x=>a.slots.includes(x[0])).map(x=>x[1].toLowerCase()).join(" & ");
+  return days+" \u00b7 "+sl+(note?" \u00b7 "+note:"");
+}
+/* how soon a request starts, worked out from its real date and time */
+function timing(n){
+  if(!n.startAt)return null;
+  const now=Date.now(),diff=n.startAt-now;
+  if(diff<0)return {g:"past",label:"Start time passed",urg:false};
+  const mins=Math.round(diff/60000);
+  if(diff<3*3600000)return {g:"soon",label:"Starts in "+(mins<60?Math.max(1,mins)+" min":Math.round(mins/60)+" hr"+(Math.round(mins/60)===1?"":"s")),urg:true};
+  const dd=Math.round((dayStart(new Date(n.startAt))-dayStart(new Date(now)))/86400000);
+  if(dd<=0)return {g:"today",label:"Today",urg:true};
+  if(dd===1)return {g:"tomorrow",label:"Tomorrow",urg:false};
+  if(dd<7)return {g:"week",label:"This week",urg:false};
+  return {g:"later",label:"",urg:false};
+}
+const isUrgent=n=>{const t=timing(n);return !!(n.urgent||(t&&t.urg))};
+const urgGroup=n=>{const t=timing(n);if(t&&t.g==="past")return 3;return isUrgent(n)?0:1};
+function timeTag(n){
+  if(n.completed||n.matchedVolId)return "";
+  const t=timing(n);if(!t||!t.label)return "";
+  return `<span class="tag${t.urg?" urg":""}">${esc(t.label)}</span>`;
+}
+function needTimeOk(n){
+  if(!timeF)return true;
+  const t=timing(n);if(!t||t.g==="past")return false;
+  if(timeF==="soon")return t.g==="soon";
+  if(timeF==="today")return t.g==="soon"||t.g==="today";
+  if(timeF==="tomorrow")return t.g==="tomorrow";
+  return ["soon","today","tomorrow","week"].includes(t.g);
+}
+function volTimeOk(v){
+  if(!timeF)return true;
+  const a=v.avail;if(!a||!Array.isArray(a.days)||!Array.isArray(a.slots))return false;
+  const now=new Date(),later=new Date(Date.now()+3*3600000);
+  if(timeF==="soon"){return [now,later].some(d=>a.days.includes(d.getDay())&&a.slots.includes(slotOf(d)))}
+  if(timeF==="today"){const order=["morning","afternoon","evening"],cur=order.indexOf(slotOf(now));return a.days.includes(now.getDay())&&a.slots.some(x=>order.indexOf(x)>=cur)}
+  if(timeF==="tomorrow")return a.days.includes(new Date(Date.now()+86400000).getDay());
+  return a.days.length>0;
+}
+function availFit(n,v){
+  if(!n.startAt||!v.avail||!Array.isArray(v.avail.days))return null;
+  const d=new Date(n.startAt),day=d.getDay(),sl=slotOf(d),dayOk=v.avail.days.includes(day),slOk=(v.avail.slots||[]).includes(sl);
+  if(dayOk&&slOk)return {fit:1,text:"free "+DAYN[day]+" "+sl+"s"};
+  if(dayOk)return {fit:.35,text:"free that day, but not usually in the "+sl};
+  return {fit:0,text:"may not be free on "+DAYN[day]+"s"};
+}
+function reliability(id){
+  const done=needs.filter(n=>n.completed&&n.matchedVolId===id).length;
+  const canc=needs.filter(n=>n.cancelLog&&n.cancelLog.by==="volunteer"&&n.cancelLog.volId===id).length;
+  const total=done+canc;return {done,canc,total,rate:total?done/total:0};
+}
+function whyMatch(n,v){
+  const out=[],f=availFit(n,v);
+  if(f)out.push(f.text);
+  const r=reliability(v.id);
+  if(r.total)out.push("finished "+r.done+" of "+r.total+" accepted job"+(r.total===1?"":"s"));
+  const rt=ratingOf(v.id);if(rt.count)out.push(rt.avg.toFixed(1)+" star average");
+  return out;
+}
+const freeNow=v=>{const a=v.avail,d=new Date();return !!(a&&Array.isArray(a.days)&&a.days.includes(d.getDay())&&(a.slots||[]).includes(slotOf(d)))};
+function score(n,v){let s=v.cats.includes(n.cat)?3:0;if(!s)return 0;if(isUrgent(n))s+=1;if(n.approx&&v.approx)s+=Math.max(0,1.5-miles(n.approx,v.approx)/4);const r=ratingOf(v.id);if(r.count)s+=r.avg/10;const f=availFit(n,v);if(f)s+=f.fit*2;const rl=reliability(v.id);if(rl.total)s+=rl.rate*1.5;return s}
 const todayStr=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const parseDT=(d,t)=>{const [y,m,dd]=d.split("-").map(Number),[h,mi]=(t||"00:00").split(":").map(Number);return new Date(y,m-1,dd,h||0,mi||0)};
 function fmtWhen(d,t){
@@ -470,6 +548,7 @@ function panel(n){
     <div class="line"><b>${esc(nameOf(x.v.id,x.v.name))}${x.v.approved?BADGE:""}${rateHtml(x.v.id)}</b><button class="btn sm primary" type="button" data-connect="${esc(n.id)}" data-vol="${esc(x.v.id)}">Connect</button></div>
     <div class="meta"><span>${ico(IC.clock)}${esc(x.v.when)}</span>${n.approx&&x.v.approx?`<span>${ico(IC.pin)}${fmtMi(miles(n.approx,x.v.approx))}</span>`:""}${x.v.minor?"<span>Teen volunteer, parent aware. Consider meeting at the door with another adult home.</span>":""}</div>
     <div class="tags">${x.v.cats.map(c=>`<span class="tag${c===n.cat?" hit":""}">${esc(c)}</span>`).join("")}</div>
+    ${whyMatch(n,x.v).length?`<div class="why"><b>Why:</b> ${esc(whyMatch(n,x.v).join(" \u00b7 "))}</div>`:""}
     ${ratingOf(x.v.id).count?`<div class="row"><button class="btn sm" type="button" data-reviews="${esc(x.v.id)}" data-name="${esc(x.v.name||"")}">Read reviews</button></div>`:""}</div>`).join("")+`</div>`;
 }
 function cancelNote(n){
@@ -502,14 +581,14 @@ function needCard(n){
   }
   return `<article class="card${n.completed?" done":""}"><div class="top"><div class="av" aria-hidden="true">${initials(n.ownerName)}</div><div class="who"><span class="kind">Needs help</span><b>${esc(nameOf(n.ownerId,n.ownerName))}${n.approved?BADGE:""}${rateHtml(n.ownerId)}${mine?' <span class="you">you</span>':""}</b></div></div>
     <h3>${esc(n.title)}</h3>
-    <div class="tags"><span class="tag">${esc(n.cat)}</span>${n.urgent?'<span class="tag urg">Urgent</span>':""}${n.cancelLog&&!n.matchedVolId?'<span class="tag reopen">Reopened</span>':""}${n.addrOk?'<span class="tag hit">Address checked</span>':""}</div>
+    <div class="tags"><span class="tag">${esc(n.cat)}</span>${n.urgent?'<span class="tag urg">Urgent</span>':""}${timeTag(n)}${n.cancelLog&&!n.matchedVolId?'<span class="tag reopen">Reopened</span>':""}${n.addrOk?'<span class="tag hit">Address checked</span>':""}</div>
     <div class="meta">${whenLine(n.when)}${n.estHours?`<span>${ico(IC.clock)}About ${fmtH(n.estHours)} hr${+n.estHours===1?"":"s"}</span>`:""}${mine?"":distSpan(n.approx)}</div>${foot}${mine?"":safeRow(n.ownerId,n.ownerName,"request",n.id)}</article>`;
 }
 function volCard(v){
   const mine=me&&v.id===me.uid,rc=ratingOf(v.id).count;
   const act=mine?`<div class="row"><button class="btn sm" type="button" data-act="edit-vol">Edit</button><button class="btn sm danger" type="button" data-delvol="1">Remove</button></div>`:"";
   return `<article class="card v"><div class="top"><div class="av" aria-hidden="true">${initials(v.name)}</div><div class="who"><span class="kind">Volunteer</span><b>${esc(nameOf(v.id,v.name))}${v.approved?BADGE:""}${rateHtml(v.id)}${mine?' <span class="you">you</span>':""}</b></div></div>
-    <div class="tags">${v.cats.map(c=>`<span class="tag">${esc(c)}</span>`).join("")}</div>
+    <div class="tags">${freeNow(v)?'<span class="tag hit">Free now</span>':""}${v.cats.map(c=>`<span class="tag">${esc(c)}</span>`).join("")}</div>
     <div class="meta">${whenLine(v.when)}${mine?"":distSpan(v.approx)}</div>${volHours(v.id)?`<div class="meta"><span>${ico(IC.check)}${fmtH(volHours(v.id))} volunteer hours (${fmtH(volVerified(v.id))} verified)</span></div>`:""}
     ${rc?`<div class="row"><button class="btn sm" type="button" data-reviews="${esc(v.id)}" data-name="${esc(v.name||"")}">Read ${rc} review${rc>1?"s":""}</button></div>`:""}${mine?"":safeRow(v.id,v.name,"volunteer",v.id)}${act}</article>`;
 }
@@ -519,7 +598,7 @@ const byDist=(ga,gb)=>{const x=distTo(ga),y=distTo(gb);if(x===y)return 0;if(x==n
 const sortNeeds=a=>a.slice().sort((x,y)=>{
   const r=needRank(x)-needRank(y);if(r)return r;
   if(nearOn&&myPos){const d=byDist(x.approx,y.approx);if(d)return d}
-  else if(needRank(x)===0){const u=(!!y.urgent)-(!!x.urgent);if(u)return u}
+  else if(needRank(x)===0){const g=urgGroup(x)-urgGroup(y);if(g)return g;const t=(x.startAt||1e15)-(y.startAt||1e15);if(t)return t}
   return (y.created||0)-(x.created||0)});
 
 function render(){
@@ -536,6 +615,8 @@ function render(){
   $("chips").innerHTML=['<button class="chip" type="button" data-cat="" aria-pressed="'+(cat==="")+'">All</button>']
     .concat(CATS.map(c=>`<button class="chip" type="button" data-cat="${esc(c)}" aria-pressed="${cat===c}">${esc(c)}</button>`)).join("");
 
+  const TF=[["","Any time"],["soon","Next 3 hours"],["today","Today"],["tomorrow","Tomorrow"],["week","This week"]];
+  $("timeChips").innerHTML=TF.map(x=>`<button class="chip" type="button" data-time="${x[0]}" aria-pressed="${timeF===x[0]}">${tab==="vols"&&x[0]?"Free "+x[1].toLowerCase():x[1]}</button>`).join("");
   $("authBtn").textContent=(signedIn||pendingUser||ageUser)?"Sign out":"Sign in";
   const w=$("who");if(signedIn){w.hidden=false;w.textContent=myName()||"Signed in"}else w.hidden=true;
   $("status").innerHTML=statusMsg?`<div class="note"><span>${esc(statusMsg)}</span></div>`:"";
@@ -561,17 +642,17 @@ function render(){
   }
   let items,html;
   if(tab==="needs"){
-    items=sortNeeds(needs.filter(n=>(!cat||n.cat===cat)&&!blocked[n.ownerId]&&(!appOnly||n.approved)&&matchesQuery(n.title+" "+(n.ownerName||"")+" "+n.cat)));
+    items=sortNeeds(needs.filter(n=>(!cat||n.cat===cat)&&!blocked[n.ownerId]&&(!appOnly||n.approved)&&needTimeOk(n)&&matchesQuery(n.title+" "+(n.ownerName||"")+" "+n.cat)));
     html=items.map(needCard).join("");
     $("count").textContent=items.length+(items.length===1?" request":" requests")+(cat?" in "+cat:"");
   }else{
-    items=vols.filter(v=>Array.isArray(v.cats)&&(!cat||v.cats.includes(cat))&&!blocked[v.id]&&(!appOnly||v.approved)&&matchesQuery((v.name||"")+" "+v.cats.join(" ")))
+    items=vols.filter(v=>Array.isArray(v.cats)&&(!cat||v.cats.includes(cat))&&!blocked[v.id]&&(!appOnly||v.approved)&&volTimeOk(v)&&matchesQuery((v.name||"")+" "+v.cats.join(" ")))
       .sort((a,b)=>(nearOn&&myPos?byDist(a.approx,b.approx):0)||ratingOf(b.id).avg-ratingOf(a.id).avg||(b.updated||0)-(a.updated||0));
     html=items.map(volCard).join("");
-    $("count").textContent=items.length+(items.length===1?" volunteer":" volunteers")+(cat?" offering "+cat:"");
+    $("count").textContent=items.length+(items.length===1?" volunteer":" volunteers")+(cat?" offering "+cat:"")+(timeF?" free then":"");
   }
   if(!items.length){
-    const filtered=cat||q||appOnly,kind=tab==="needs"?"requests":"volunteers";
+    const filtered=cat||q||appOnly||timeF,kind=tab==="needs"?"requests":"volunteers";
     const waiting=!(loaded.needs&&loaded.vols);
     html=`<div class="empty"><h3>${waiting?"Loading the board":filtered?"Nothing matches that search":"No "+kind+" yet"}</h3>
       <p>${waiting?"Fetching the latest posts.":filtered?"Try another category or clear the search.":(tab==="needs"?"Be the first neighbor to ask for a hand.":"Be the first neighbor to offer your time.")}</p>
@@ -886,9 +967,10 @@ $("list").addEventListener("click",e=>{
   else if(d.act==="age")openAge();
   else if(d.act==="new-need")openForm("need");
   else if(d.act==="new-vol"||d.act==="edit-vol")openForm("vol");
-  else if(d.act==="clear-filters"){cat="";q="";appOnly=false;$("appOnly").checked=false;$("search").value="";render()}
+  else if(d.act==="clear-filters"){cat="";q="";timeF="";appOnly=false;$("appOnly").checked=false;$("search").value="";render()}
 });
 /* the "Read reviews" buttons inside the matches panel live in #list too, so the handler above covers them */
+$("timeChips").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;timeF=b.dataset.time;render()});
 $("chips").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;cat=b.dataset.cat;render()});
 $("search").addEventListener("input",e=>{q=e.target.value.trim();render()});
 $("nearBtn").onclick=async()=>{
@@ -927,8 +1009,8 @@ function openForm(kind){
   <p class="hint">Livingston, NJ addresses only. Only you and the volunteer you connect with can see it.</p>
   <p class="hint">Safety: meet at the door or in a public place, and have another adult home if you can.</p>
   <p class="hint">We check that the address exists in Livingston, NJ before posting. Volunteers only see a rough distance (about a mile), never your address.</p>`:""}
-  ${need?"":`<label class="f" for="f8">Age group</label><select id="f8"${ageMinor()!==null?" disabled":""}><option value="adult"${(ageMinor()!==null?ageMinor():mineVol&&mineVol.minor)?"":" selected"}>18 or older</option><option value="minor"${(ageMinor()!==null?ageMinor():mineVol&&mineVol.minor)?" selected":""}>Under 18</option></select><label class="urgent" for="f9"><input type="checkbox" id="f9"${mineVol&&mineVol.parentOk?" checked":""}> A parent or guardian knows I'm volunteering (required if under 18)</label>`}<label class="f" for="${need?"f5d":"f5"}">${need?"What day and time?":"When are you free?"}</label>
-  ${need?`<div style="display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px"><input type="date" id="f5d" required min="${todayStr()}" aria-label="Date"><input type="time" id="f5t" required aria-label="Time"></div><p class="hint">The date and time you want the volunteer to arrive. Both people see it, and it can be added to a calendar once you are matched.</p>`:`<input type="text" id="f5" required maxlength="40" value="${mineVol?esc(mineVol.when):""}" placeholder="Example: Weeknights after 6">`}
+  ${need?"":`<label class="f" for="f8">Age group</label><select id="f8"${ageMinor()!==null?" disabled":""}><option value="adult"${(ageMinor()!==null?ageMinor():mineVol&&mineVol.minor)?"":" selected"}>18 or older</option><option value="minor"${(ageMinor()!==null?ageMinor():mineVol&&mineVol.minor)?" selected":""}>Under 18</option></select><label class="urgent" for="f9"><input type="checkbox" id="f9"${mineVol&&mineVol.parentOk?" checked":""}> A parent or guardian knows I'm volunteering (required if under 18)</label>`}${need?'<label class="f" for="f5d">What day and time?</label>':""}
+  ${need?`<div style="display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px"><input type="date" id="f5d" required min="${todayStr()}" aria-label="Date"><input type="time" id="f5t" required aria-label="Time"></div><p class="hint">The date and time you want the volunteer to arrive. Both people see it, and it can be added to a calendar once you are matched.</p>`:`<label class="f" id="avl">Days you're usually free</label><div class="pick" role="group" aria-labelledby="avl">${DAYORD.map(d=>`<label><input type="checkbox" name="ad" value="${d}"${mineVol&&mineVol.avail&&(mineVol.avail.days||[]).includes(d)?" checked":""}><span>${DAYN[d]}</span></label>`).join("")}</div><label class="f" id="asl">Times of day</label><div class="pick" role="group" aria-labelledby="asl">${SLOTS.map(x=>`<label><input type="checkbox" name="as" value="${x[0]}"${mineVol&&mineVol.avail&&(mineVol.avail.slots||[]).includes(x[0])?" checked":""}><span>${x[1]}</span></label>`).join("")}</div><p class="hint">Mornings are before noon, afternoons are noon to 5, evenings are after 5. Requests are matched to you using these times.</p><label class="f" for="f5">Anything else? (optional)</label><input type="text" id="f5" maxlength="40" value="${mineVol&&mineVol.note?esc(mineVol.note):""}" placeholder="Example: Not on school holidays">`}
   ${need?`<label class="f" for="f11">Estimated hours it will take</label><input type="number" id="f11" required min="0.25" max="24" step="0.25" inputmode="decimal" placeholder="Example: 2"><p class="hint">Your best guess, to the nearest quarter hour. Volunteers see this before they say yes.</p>`:""}
   ${need?"":`<label class="urgent" for="f10"><input type="checkbox" id="f10"${mineVol&&mineVol.approx?" checked":""}> Show how far I am from requests</label><p class="hint">Shares a rough location (rounded to about a mile), never your exact spot. Requesters see a distance, not a pin.</p>`}
   <div class="err" id="err" role="alert"></div>
@@ -936,13 +1018,17 @@ function openForm(kind){
   $("cancel").onclick=$("close").onclick=()=>dlg.close();
   form.onsubmit=async ev=>{
     ev.preventDefault();
-    let when="",dateV="",timeV="";
+    let when="",dateV="",timeV="",availV=null,noteV="";
     if(need){
       dateV=$("f5d").value;timeV=$("f5t").value;
       if(!dateV||!timeV){$("err").textContent="Pick the date and time you need help.";return}
       if(parseDT(dateV,timeV).getTime()<Date.now()-60000){$("err").textContent="Pick a date and time in the future.";return}
       when=fmtWhen(dateV,timeV);
-    }else{when=$("f5").value.trim()}
+    }else{
+      const days=[...form.querySelectorAll("input[name=ad]:checked")].map(x=>+x.value),slots=[...form.querySelectorAll("input[name=as]:checked")].map(x=>x.value);
+      if(!days.length||!slots.length){$("err").textContent="Pick at least one day and one time of day.";return}
+      availV={days,slots};noteV=$("f5").value.trim();when=availText(availV,noteV);
+    }
     if(!when){$("err").textContent="Fill in every field to continue.";return}
     const btn=$("submitBtn");
     if(need){
@@ -973,7 +1059,7 @@ function openForm(kind){
       try{
         let approx=null;
         if($("f10").checked){try{approx=roundGeo(await getPos())}catch(e){console.error(e);toast("Couldn't get your location, so distance is off for now.")}}
-        await setDoc(doc(db,"vols",me.uid),{name:myName()||"",cats,when,updated:Date.now(),approved:isSchool(me),minor,parentOk:minor&&$("f9").checked,approx,joinedAt:(mineVol&&mineVol.joinedAt)||acctCreated()});toast(mineVol?"Offer updated":"You're on the volunteer list");tab="vols"}
+        await setDoc(doc(db,"vols",me.uid),{name:myName()||"",cats,when,avail:availV,note:noteV,updated:Date.now(),approved:isSchool(me),minor,parentOk:minor&&$("f9").checked,approx,joinedAt:(mineVol&&mineVol.joinedAt)||acctCreated()});toast(mineVol?"Offer updated":"You're on the volunteer list");tab="vols"}
       catch(e){btn.disabled=false;fail(e);return}
     }
     cat="";q="";$("search").value="";dlg.close();render();
@@ -1382,6 +1468,7 @@ addEventListener("resize",relayout);addEventListener("orientationchange",relayou
 applyLayout();
 
 
+setInterval(()=>{if(me&&!$("list").contains(document.activeElement))render()},120000);
 syncTheme();render();
 </script>
 </body>
